@@ -82,6 +82,8 @@ repository the skill operates on.
 
 Set up a [local test profile](benchmark-onboarding/references/environment.md)
 once, then give the skill the benchmark, provider, and upstream task URL.
+For a local cluster, the [kind setup](benchmark-onboarding/references/kind.md)
+can discover the API without a route URL or a remote registry.
 
 ```text
 Use benchmark-onboarding.
@@ -97,8 +99,9 @@ scenarios, and opens the required PRs with the QA report. Ask for preflight
 only when you want a feasibility check. You can also attach the
 [skill file](benchmark-onboarding/SKILL.md) directly.
 
-Sign in to GitHub, OpenShift, and the test registry in advance. The tool host
-can still require approval for an action.
+Sign in to GitHub and configure access to the selected cluster. Sign in to
+the test registry if it requires authentication. The tool host can still
+require approval for an action.
 
 ## Why these are separate plugins
 

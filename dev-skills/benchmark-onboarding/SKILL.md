@@ -3,8 +3,8 @@ name: benchmark-onboarding
 description: >-
   Onboard an evaluation benchmark from upstream task links into the appropriate
   eval-hub repositories, then validate its dependencies, data, tokenizer, and
-  API behavior on connected and disconnected OpenShift environments. Use when
-  adding a benchmark, not for general provider reviews.
+  API behavior on connected and disconnected OpenShift or kind environments.
+  Use when adding a benchmark, not for general provider reviews.
 allowed-tools:
   - Bash
   - Read
@@ -33,18 +33,19 @@ Use a narrower scope when the user requests one. Never merge a PR.
    duplicate catalog entries or empty PRs. If it is already supported, validate
    the existing path and report that no benchmark change is needed.
 3. Run the [access and resource preflight](references/workflow.md#access-and-resource-preflight).
-   Confirm the cluster, tenant, registry, model endpoint, and fixture source
-   with the local profile and existing logins. Ask only when a required
-   decision, credential, or approval cannot be resolved.
+   Confirm the cluster, tenant, image delivery, model endpoint, and fixture source
+   with the local profile and existing logins. For kind, follow
+   [local cluster setup](references/kind.md) for API access and image delivery.
+   Ask only when a required decision, credential, or approval cannot be resolved.
 4. Before editing the catalog, [discover options and plan coverage](references/workflow.md#option-discovery-and-coverage)
    from the pinned framework task and adapter. Preflight both environments.
    If a required case has a confirmed blocker, report it before onboarding
    that benchmark. Otherwise, start from current `main` on fresh branches
    and add the adapter, catalog, and API test changes.
 5. Provision missing test resources. Build for the target cluster architecture,
-   deploy with a unique image tag,
-   and run the feasible cases with a small but real API evaluation. Record any
-   blocked case and its evidence in the QA report. Verify dataset loading,
+   deploy with a unique image tag, and run the feasible cases with a small but
+   real API evaluation. Record blocked cases and their evidence in the QA
+   report. Verify dataset loading,
    tokenizer loading, result metrics, and offline asset use. For a
    disconnected run, set the provider's offline controls and install a scoped
    egress allowlist before the job starts. Follow
@@ -70,11 +71,10 @@ Use a narrower scope when the user requests one. Never merge a PR.
   is missing, create it only from credentials supplied by the user or an
   approved credential source. Never print or copy secret values into requests,
   logs, reports, commits, or PR descriptions.
-- Do not assume a cluster already has the secrets, PVCs, ConfigMaps, or service
-  fixtures named by the test payloads. Check resource names and namespaces, then
-  create the missing resources from approved credentials and cluster settings
-  before running API scenarios. Never create placeholder credentials and call
-  the resulting run a valid integration test.
+- Check that the Secrets, PVCs, ConfigMaps, and services named by test payloads
+  exist in the target cluster. Provision missing resources using approved
+  credentials and cluster settings. Classify kind runs against mock models as
+  API smoke tests, and report full benchmark validation separately.
 - Check image architecture against cluster nodes; use unique test tags and
   record the image digest. Remove transient resources after saving evidence.
 - A disconnected pass requires staged dataset and tokenizer assets and an

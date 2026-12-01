@@ -25,12 +25,13 @@ updates the other.
 
 ## Access and resource preflight
 
-Reuse the authenticated GitHub client, logged-in OpenShift context, registry
-login, and approved credential sources. Resolve the test settings using the
-[local environment profile](environment.md). Confirm access with scoped read
-and permission checks before building or submitting jobs. If
-the current namespace is a default or shared namespace, verify the EvalHub
-tenant independently before writing there.
+Reuse the authenticated GitHub client and the selected cluster's API
+authentication, image delivery, and approved credential sources. Resolve the
+test settings using the [local environment profile](environment.md). Confirm
+access with scoped read and permission checks before building or submitting
+jobs. For kind, use its private kubeconfig and [local setup](kind.md). If the
+current namespace is a default or shared namespace, verify the EvalHub tenant
+independently before writing there.
 
 Proceed with the requested branch edits, builds and pushes to the test
 registry, test resources, API jobs, reports, and PR creation using the access
@@ -196,8 +197,9 @@ dataset from the staged path with downloads disabled.
 Build with the repository's image target and inspect the selected cluster node
 architecture (`kubernetes.io/arch`). Rebuild for the target platform if the
 local Podman host produced a different architecture. Use a unique test image
-tag, verify its digest, deploy through the established test workflow, and
-record the actual image running in the evaluation pod. Do not overwrite shared
+tag, verify its digest, deliver it through the test registry or load it into
+the selected kind nodes, and record the actual image running in the
+evaluation pod. Do not overwrite shared
 `latest` or production tags.
 
 For a successful disconnected case, record both application-level offline

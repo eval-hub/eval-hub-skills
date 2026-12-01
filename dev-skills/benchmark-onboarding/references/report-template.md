@@ -19,6 +19,7 @@ when the evaluation job did not reach `completed`.
 | Dataset repo / subset / split | `<repo> / <subset> / <split>` |
 | Tokenizer | `<repo or staged path>` |
 | Framework and dependency versions | `<versions>` |
+| Cluster / evidence | `<OpenShift or kind, context and tenant, connected or disconnected, real model or mock API smoke>` |
 | Contrib branch / commit | `<branch and SHA, or N/A>` |
 | EvalHub branch / commit | `<branch and SHA, or N/A>` |
 | Image | `<reference, platform, digest>` |

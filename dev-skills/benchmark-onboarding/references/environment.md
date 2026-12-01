@@ -12,7 +12,16 @@ profile before switching to a clone or worktree.
    from unambiguous current configuration. Ask for the specific setting if
    a required target is still missing or ambiguous.
 
-Use a local JSON file with settings like these:
+Select the cluster type explicitly or infer it from the selected kubeconfig
+context. Profiles written for OpenShift continue to work without a
+`cluster_type` field. A local kind profile uses `"cluster_type": "kind"` and
+can omit `evalhub_url` and `test_image_repository`. Follow
+[kind setup](kind.md) for its defaults and examples. An optional
+`disconnected_profile` points to a second complete profile for disconnected
+cases. Resolve it relative to the primary profile and validate each target
+independently before sending jobs. Apply it once without chaining profiles.
+
+An OpenShift profile uses settings like these:
 
 ```json
 {
