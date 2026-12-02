@@ -24,6 +24,8 @@ eval-hub-skills/
 │   └── SKILL.md
 ├── evalhub-jobs/             # Sub-skill: status, logs, cancel, polling
 │   └── SKILL.md
+├── dev-skills/               # Opt-in maintainer skills (one plugin per skill)
+│   └── README.md             # Skill list, installation, and onboarding walkthroughs
 ├── eval/                     # Evaluation scenarios (input + expected pairs)
 ├── tests/                    # Unit tests (pytest, no live service required)
 ├── Makefile                  # lint, test, install-all, update-all

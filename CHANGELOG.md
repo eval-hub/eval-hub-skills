@@ -15,7 +15,8 @@
 - Makefile targets: `install-all`, `uninstall-all`, `update-all`
 - skillsaw added to `make lint`
 - `dev-skills/golang-toolchain-update` — CVE-aware Go toolchain update with go-toolset image auto-detection (`ubi9`/`ubi10`), `cve` and `latest` modes, and unit tests
-- `evalhub-bug-review`, `fix-fvt-test`, and `release-notes` published as opt-in marketplace plugins, joining `golang-toolchain-update`, so every `dev-skills/` skill can be installed with `/plugin install <skill>@evalhub`
+- `dev-skills/benchmark-onboarding` — onboard benchmarks from upstream tasks and validate them with connected and disconnected API tests on local kind or remote OpenShift clusters
+- `benchmark-onboarding@evalhub`, `evalhub-bug-review@evalhub`, `fix-fvt-test@evalhub`, and `release-notes@evalhub` published as opt-in marketplace plugins, joining `golang-toolchain-update@evalhub`, so every `dev-skills/` skill can be installed with `/plugin install <skill>@evalhub`
 - `dev-skills/evalhub-bug-review/checklists-contrib.md` — §13–§22 probes for `eval-hub-contrib`: the `FrameworkAdapter`/JobPhase contract, `provider.yaml` catalog drift, credential roles and offline assets, subprocess lifecycle, results/artifacts/MLflow, dependencies and Containerfile, tests and CI wiring, cross-repo coupling, the high-yield quick scan and the repository's own conventions
 
 ### Changed
