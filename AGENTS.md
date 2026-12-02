@@ -67,11 +67,25 @@ All scripts follow these invariants — keep them consistent:
 5. Add a test in `tests/test_<noun>.py` using `unittest.mock.patch`
 6. Add the script to the relevant SKILL.md with usage examples
 
+## Adding a Dev Skill
+
+A `dev-skills/` skill is published as its own opt-in plugin. Register it in every place, or `tests/test_skill_structure.py` fails:
+
+1. Create `dev-skills/<skill-name>/SKILL.md` with the same front matter as a sibling (`name`, `description`, `allowed-tools`, `user-invocable`)
+2. Add one plugin to `.claude-plugin/marketplace.json`: `"name": "<skill-name>"`, `"version": "0.1.0"`, `"skills": ["./dev-skills/<skill-name>"]`, kept in alphabetical order
+3. Add a row to the `dev-skills/README.md` skills table, plus an installation or walkthrough section when the skill needs setup steps
+4. Add a row to the `README.md` "Development skills" table, plus a `### <skill-name>` subsection when it needs usage guidance
+5. Add an `### Added` bullet to `CHANGELOG.md`
+6. Leave `SKILL_NAMES` in the `Makefile` alone — `make install-all` links only the `evalhub*` skills
+7. Bump that plugin's marketplace `version` whenever you change its content; existing installs cache the old version until they update
+8. Run `make lint` (the `dev-skills/*/` glob covers the new skill) and `make test`
+
 ## Extending SKILL.md Files
 
 - Keep each sub-skill SKILL.md under 150 lines (enforced by `.skillsaw.yaml` at error threshold 8000 chars)
 - Shared env var prerequisites go in sub-skill SKILL.md front-matter sections — don't reference AGENTS.md from SKILL.md
 - When adding a new MCP resource or tool, update both the relevant sub-skill SKILL.md and the main `evalhub/SKILL.md`
+- Keep `SKILL.md` to the workflow and working rules; move environment profiles, per-step detail, and report shapes into `references/` so a skill loads only the sections a task needs
 
 ## Environment Variables
 
@@ -82,6 +96,7 @@ All scripts follow these invariants — keep them consistent:
 | `EVALHUB_TENANT` | Kubernetes namespace / tenant |
 | `EVALHUB_INSECURE` | Set to `1` or `true` to skip TLS verification |
 | `EVALHUB_MCP_URL` | MCP server HTTP URL (optional; enables MCP mode) |
+| `BENCHMARK_ONBOARDING_PROFILE` | Default environment profile for `benchmark-onboarding` (optional; falls back to `.evalhub/benchmark-onboarding.json`) |
 
 ## Commit Conventions
 
