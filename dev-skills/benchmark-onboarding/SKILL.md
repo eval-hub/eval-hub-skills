@@ -12,6 +12,8 @@ allowed-tools:
   - Edit
   - Glob
   - Grep
+  - WebFetch
+user-invocable: true
 ---
 
 # Benchmark Onboarding
@@ -45,13 +47,12 @@ Use a narrower scope when the user requests one. Never merge a PR.
 5. Provision missing test resources. Build for the target cluster architecture,
    deploy with a unique image tag, and run the feasible cases with a small but
    real API evaluation. Record blocked cases and their evidence in the QA
-   report. Verify dataset loading,
-   tokenizer loading, result metrics, and offline asset use. For a
-   disconnected run, set the provider's offline controls and install a scoped
-   egress allowlist before the job starts. Follow
+   report. Verify dataset loading, tokenizer loading, and result metrics. For a
+   disconnected run, stage the adapter's offline assets and install a scoped
+   egress allowlist before the job starts. Verify the adapter uses the staged
+   assets and enables its offline flags where applicable. Follow
    [egress-policy.md](references/egress-policy.md) and record its enforcement
-   boundary. Do not treat an accepted job as a passing evaluation; inspect the
-   terminal API and Kubernetes states.
+   boundary. Confirm the terminal API and Kubernetes states.
 6. Write the report using [report-template.md](references/report-template.md).
    Analyze each failure from API, init-container, adapter, sidecar, and cluster
    evidence. Embed the full report in a collapsible section in each contrib PR
@@ -86,10 +87,9 @@ Use a narrower scope when the user requests one. Never merge a PR.
   reachable by the adapter. Never claim per-container enforcement from a
   NetworkPolicy. If the requirement demands exclusive sidecar egress, pause the
   run and discuss a separate-pod, service-mesh, or CNI-specific design.
-- Set Hugging Face offline flags in the evaluation subprocess as well as
-  enforcing network policy. Treat the flags as application behavior, not a
-  network boundary. Do not allow broad public egress; add only configured
-  services and the minimum ports required by the run.
+- Verify Hugging Face offline flags in the evaluation subprocess when the
+  adapter uses them. Enforce network policy with only the configured services
+  and minimum ports required by the run.
 - Open PRs only for repositories with a real diff. If a required case fails
   or is blocked, include the analysis and keep the PR in draft while the
   blocker prevents acceptance.

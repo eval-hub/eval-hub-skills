@@ -158,8 +158,7 @@ to the disconnected or egress-restricted path while the administrative staging
 step can access its source. Prefer a pre-staged PVC when the evaluation pod must
 have no public egress; an S3 or remote fixture source must be explicitly
 allowlisted for the init container and is shared with every container in the
-pod. A physical disconnected cluster needs pre-staged assets; an `hf_offline`
-flag without local assets does not prove offline support.
+pod. Pre-stage assets on a physically disconnected cluster.
 
 Before the evaluation Job is created, install an egress allowlist scoped to the
 test provider or unique benchmark pod labels. Permit cluster DNS and only the
@@ -172,9 +171,7 @@ submitting the API request, then verify the policy is effective while the job
 runs. Inspect the pod's resolver configuration and the cluster DNS Service
 target ports; the CNI may evaluate DNS egress against the Service IP, the DNS
 pods, or a translated target port. Allow the working in-cluster DNS path only.
-The sidecar proxy URL should be local to the pod, and the `lm_eval`
-subprocess should have Hugging Face Hub, datasets, and Transformers offline
-flags enabled when using staged assets.
+The sidecar proxy URL should be local to the pod.
 
 NetworkPolicy applies to the pod as a whole, and all its containers share a
 network namespace. Therefore it can block unapproved Internet/Hugging Face
@@ -187,12 +184,17 @@ separate-pod proxy, service-mesh, or CNI-specific enforcement design.
 If an init container fails before the adapter starts, capture its logs and
 Kubernetes Job state because the EvalHub API may not receive a terminal event.
 
-When the provider exposes an offline control such as `hf_offline`, set it for
-the disconnected case and assert the returned metadata reports it. For
-EvalHub's benchmark FVTs, use the shared `benchmark()` helper so the offline
-case receives its benchmark-scoped S3 `test_data_ref` and `/test_data/tokenizer`
-path. Confirm the init container downloaded files and the adapter loaded the
-dataset from the staged path with downloads disabled.
+Check how the selected adapter detects offline fixtures. For example, Inspect
+detects staged Hub data under `/test_data/hub` and enables `HF_HUB_OFFLINE`,
+`HF_DATASETS_OFFLINE`, and `TRANSFORMERS_OFFLINE` for its `inspect eval`
+subprocess. Its disconnected FVTs also point `parameters.tokenizer` to
+`/test_data/tokenizer` alongside `test_data_ref`. Use the shared `benchmark()`
+helper for benchmark FVTs that stage their fixtures via S3.
+
+Confirm the fixture was mounted or synced successfully and the evaluation
+loaded the dataset and tokenizer from the staged paths. Verify the flags in
+the evaluation subprocess when the adapter uses them. Check adapter logs and
+available network telemetry for unexpected Hub calls or download attempts.
 
 Build with the repository's image target and inspect the selected cluster node
 architecture (`kubernetes.io/arch`). Rebuild for the target platform if the
@@ -202,12 +204,11 @@ the selected kind nodes, and record the actual image running in the
 evaluation pod. Do not overwrite shared
 `latest` or production tags.
 
-For a successful disconnected case, record both application-level offline
-flags and network-policy evidence. A blocked Hugging Face probe from the pod
-proves that the pod cannot reach that destination; it does not prove which
-container attempted a connection. Do not report container-specific network
-isolation unless the cluster provides and the test verifies a per-container
-enforcement mechanism.
+For a successful disconnected case, record staged asset usage, applicable
+offline flags, and network-policy evidence. A blocked Hugging Face probe
+confirms that egress to the destination is blocked for the pod. Report
+container-specific isolation only when the cluster enforces it and the test
+verifies it.
 
 ## Reporting and PRs
 

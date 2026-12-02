@@ -26,10 +26,9 @@ for external services, use a stable approved CIDR or an FQDN-aware egress
 gateway supported by the cluster. Do not substitute a broad `0.0.0.0/0` or
 `::/0` rule. Verify the cluster CNI enforces NetworkPolicy before relying on it.
 
-Set the evaluation subprocess's Hugging Face Hub, datasets, and Transformers
-offline flags when using staged data. Keep them enabled for the complete
-`lm_eval` subprocess, including task imports and tokenizer loading. These flags
-reduce accidental lookups but do not replace the network policy.
+When the adapter uses Hugging Face offline flags, verify they are enabled in
+the evaluation subprocess for the full run, including task imports and
+tokenizer loading. Enforce the egress policy throughout the run.
 
 Kubernetes NetworkPolicy selects Pods. Containers in a Pod share the pod
 network namespace, so the policy also applies to sidecar traffic. This allows
@@ -41,6 +40,6 @@ separate architecture review and an explicit verification plan.
 
 For the test report, record the exact selector, allowed endpoints and ports,
 whether a pre-staged PVC avoided fixture downloads, policy status before job
-creation, the adapter's offline flags, and the result of a harmless blocked
+creation, any adapter offline flags, and the result of a harmless blocked
 Hugging Face/Internet connectivity probe. Do not claim per-container packet
 filtering based only on a pod-scoped policy.

@@ -42,15 +42,21 @@ and contains this benchmark's fixture before using it.
    `${XDG_CONFIG_HOME:-$HOME/.config}/evalhub/kubeconfigs/<name>.yaml`
    when present. If using an existing kubeconfig, select and verify its exact
    kind context. Pass the kubeconfig and context explicitly to `kubectl`.
-   Keep unrelated contexts out of the run.
-2. Use a configured `evalhub_url` or a verified loopback port published by
-   the selected deployment. If neither is available, start a port forward
-   bound to `127.0.0.1` on an available port. Check the selected Service and
-   port first. For the standard dev stack, the following opens a random local
-   port to its HTTPS Service:
+   Set `KCFG` to the selected path. For the default deployment:
 
    ```bash
    KCFG="${XDG_CONFIG_HOME:-$HOME/.config}/evalhub/kubeconfigs/evalhub-dev.yaml"
+   ```
+
+2. Use the configured `evalhub_url` if present. By default, `make dev-deploy`
+   publishes the API at `https://127.0.0.1:18443`. Use the deployment's
+   `EVALHUB_HOST_PORT` if it was customized. Verify the port belongs to the
+   selected cluster and check `/api/v1/health` before using it.
+
+   If no host endpoint is available, port-forward the selected HTTPS Service
+   to an available loopback port. For the standard dev stack:
+
+   ```bash
    kubectl --kubeconfig "$KCFG" --context kind-evalhub-dev -n system \
      port-forward --address 127.0.0.1 svc/evalhub-local-nodeport :8443
    ```

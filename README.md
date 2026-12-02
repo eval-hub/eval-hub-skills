@@ -260,20 +260,18 @@ These skills are for use during the development of `eval-hub` components. See
 [`dev-skills/README.md`](dev-skills/README.md) for the full list and installation
 guidance for each skill.
 
-Each one is published as its own opt-in marketplace plugin, so installing
-`evalhub` never installs a maintainer workflow:
+Each development skill has its own opt-in marketplace plugin. To install one,
+substitute its name in the `benchmark-onboarding` example below.
 
 ```shell
 /plugin marketplace add eval-hub/eval-hub-skills
-/plugin install golang-toolchain-update@evalhub   # or evalhub-bug-review@evalhub,
-                                                  # benchmark-onboarding@evalhub,
-                                                  # fix-fvt-test@evalhub, release-notes@evalhub
+/plugin install benchmark-onboarding@evalhub
 ```
 
 | Skill | Description |
 | ----- | ----------- |
+| [`benchmark-onboarding`](#benchmark-onboarding) | Onboards a benchmark across eval-hub repositories and validates connected/disconnected API behavior, image compatibility, and dataset/tokenizer availability before opening PRs. |
 | `evalhub-bug-review` | Bug-focused review of an eval-hub or eval-hub-contrib pull request, branch, commit range, or working-tree change. Returns a severity-ranked findings table and never edits code. |
-| `benchmark-onboarding` | Onboards a benchmark across eval-hub repositories and validates connected/disconnected API behavior, image compatibility, and dataset/tokenizer availability before opening PRs. |
 | `fix-fvt-test` | Diagnoses a failing FVT (godog) scenario on an OpenShift AI cluster from the JUnit report, test log, and pod logs, then proposes a fix. |
 | `golang-toolchain-update` | Scans a Go repository for vulnerabilities and updates the Go toolchain only when the repository's go-toolset image publishes a matching tag. Handles `ubi9` and `ubi10`, with minimal-CVE and latest-available modes. |
 | `release-notes` | Drafts OpenSSF-compliant, human-readable release notes (summary plus upgrade impact) for a tag or version. |
@@ -285,6 +283,15 @@ and downloads enabled plugins in the background after a session starts, and each
 collaborator can install them explicitly with `--scope project` when they want
 them immediately or offline. See
 [`dev-skills/README.md`](dev-skills/README.md#using-a-dev-skill) for both steps.
+
+### benchmark-onboarding
+
+After installing the plugin above, invoke `/benchmark-onboarding:benchmark-onboarding`
+with the benchmark name, EvalHub provider ID, upstream task URL, and test profile.
+The walkthroughs include cluster setup, copy-paste profiles, and sample prompts
+for connected and disconnected testing.
+[Local kind cluster](dev-skills/README.md#local-kind-cluster) ·
+[Remote OpenShift cluster](dev-skills/README.md#remote-openshift-cluster)
 
 ### golang-toolchain-update
 
