@@ -293,6 +293,14 @@ for connected and disconnected testing.
 [Local kind cluster](dev-skills/README.md#local-kind-cluster) ·
 [Remote OpenShift cluster](dev-skills/README.md#remote-openshift-cluster)
 
+The profile comes from the request path, `BENCHMARK_ONBOARDING_PROFILE`, or
+`.evalhub/benchmark-onboarding.json`. Profiles name clusters, tenants, and
+Secrets, so keep them out of Git. The validated pilot run is the `lm-eval`
+adapter onboarding `ethics_justice`
+([`eval-hub-contrib#331`](https://github.com/eval-hub/eval-hub-contrib/pull/331)),
+with the catalog and API coverage in
+[`eval-hub#1329`](https://github.com/eval-hub/eval-hub/pull/1329).
+
 ### golang-toolchain-update
 
 **`golang-toolchain-update`** (`dev-skills/golang-toolchain-update/`) runs `govulncheck`, determines the Go version needed to clear stdlib and toolchain findings (or the newest available patch in `latest` mode), and updates version pins in `go.mod`, container files, and CI only when the relevant `registry.access.redhat.com/ubiX/go-toolset` image publishes that exact tag. The image is detected from the target repository's `Containerfile`/`Dockerfile`, or set with `--image` / `GO_TOOLSET_IMAGE`. If Red Hat has not published the required image yet, the skill reports the gap and leaves version files unchanged.

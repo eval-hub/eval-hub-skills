@@ -87,10 +87,17 @@ and contains this benchmark's fixture before using it.
   selection. Build a unique adapter tag for the selected nodes' architecture.
   Prefer the deployment's kind-local image registry if configured. If no
   registry is configured, save the image as an archive with the build engine
-  and import it with `kind load image-archive --name "$KIND_CLUSTER_NAME" "$IMAGE_ARCHIVE"`
-  using the owning kind engine. For a node-loaded image, set the temporary
-  provider runtime to the exact tag and use `if_not_present` where supported.
-  Verify the resulting Pod's image and pull policy.
+  and import it using the kind engine that owns the cluster:
+
+  ```bash
+  KIND_CLUSTER_NAME=evalhub-dev
+  IMAGE_ARCHIVE=/tmp/adapter-image.tar
+  kind load image-archive --name "$KIND_CLUSTER_NAME" "$IMAGE_ARCHIVE"
+  ```
+
+  For a node-loaded image, set the temporary provider runtime to the exact tag
+  and use `if_not_present` where supported. Verify the resulting Pod's image and
+  pull policy.
 - The bundled mock target and judge can verify job submission, routing, and
   result reporting. Label their results as mock API smoke evidence.
   `make dev-demo` or `make test-benchmarks-kind` can exercise the stack, but
