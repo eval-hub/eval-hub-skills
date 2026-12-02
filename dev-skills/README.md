@@ -80,28 +80,127 @@ repository the skill operates on.
 
 ## Benchmark onboarding
 
-Set up a [local test profile](benchmark-onboarding/references/environment.md)
-once, then give the skill the benchmark, provider, and upstream task URL.
-For a local cluster, the [kind setup](benchmark-onboarding/references/kind.md)
-can discover the API without a route URL or a remote registry.
+Sign in to GitHub and provide the **benchmark name**, **EvalHub provider ID**,
+and **upstream task URL**. Both workflows run connected and disconnected tests.
+Provide an approved source for any gated dataset or tokenizer the skill needs
+to stage. The skill records the results in a QA report for the onboarding PRs.
 
-```text
-Use benchmark-onboarding.
-Benchmark: DROP
-Provider: inspect
-Upstream URL: https://github.com/UKGovernmentBEIS/inspect_evals/blob/v0.26.0/src/inspect_evals/drop/drop.py
-```
+### Local kind cluster
 
-The skill discovers task options from the pinned framework and adapter.
-It reports confirmed blockers during preflight. For a viable task, it
-provisions missing test resources, runs connected and disconnected API
-scenarios, and opens the required PRs with the QA report. Ask for preflight
-only when you want a feasibility check. You can also attach the
-[skill file](benchmark-onboarding/SKILL.md) directly.
+1. Start Docker or Podman and run these commands from the `eval-hub` checkout.
+   Replace `inspect` with the adapter you want to build.
+   [Local deployment guide](https://github.com/eval-hub/eval-hub#local-kind-debugging)
 
-Sign in to GitHub and configure access to the selected cluster. Sign in to
-the test registry if it requires authentication. The tool host can still
-require approval for an action.
+   ```bash
+   make dev-deploy ADAPTERS=inspect
+   make dev-deploy ADAPTERS=inspect AIRGAP=true \
+     KIND_CLUSTER_NAME=evalhub-offline EVALHUB_HOST_PORT=18444
+   ```
+
+2. Copy this block into a shell in the directory where you start your agent.
+   It uses the default kind kubeconfigs and bundled mock target. Change the
+   cluster names or ports if you customized the deployment. Change the PVC name
+   and subpath if you have a staged fixture to reuse. Set `kubeconfig` to an
+   absolute path when you use a kubeconfig outside the default location.
+
+   ```bash
+   mkdir -p .evalhub
+
+   cat > .evalhub/kind-connected.json <<'JSON'
+   {
+     "cluster_type": "kind",
+     "kind_cluster_name": "evalhub-dev",
+     "evalhub_url": "https://127.0.0.1:18443",
+     "disconnected_profile": "kind-disconnected.json",
+     "model": {
+       "name": "kind-target-model",
+       "url": "http://evalhub-kind-mock-target.system.svc.cluster.local:8000/v1",
+       "auth_secret_ref": "evalhub-kind-demo-auth"
+     }
+   }
+   JSON
+
+   cat > .evalhub/kind-disconnected.json <<'JSON'
+   {
+     "cluster_type": "kind",
+     "kind_cluster_name": "evalhub-offline",
+     "evalhub_url": "https://127.0.0.1:18444",
+     "model": {
+       "name": "kind-target-model",
+       "url": "http://evalhub-kind-mock-target.system.svc.cluster.local:8000/v1",
+       "auth_secret_ref": "evalhub-kind-demo-auth"
+     },
+     "test_data_pvc": {
+       "claim_name": "onboarding-fixtures",
+       "sub_path": "drop"
+     }
+   }
+   JSON
+   ```
+
+3. Paste the prompt and replace the three benchmark inputs for your task.
+
+   ```text
+   Use benchmark-onboarding with .evalhub/kind-connected.json.
+   Benchmark: DROP
+   Provider: inspect
+   Upstream task URL: https://github.com/UKGovernmentBEIS/inspect_evals/blob/v0.26.0/src/inspect_evals/drop/drop.py
+   Run connected and disconnected API smoke tests with the bundled mock target.
+   Use each mock deployment's test key to create its auth Secret if needed.
+   Stage the offline assets on the configured PVC before testing.
+   ```
+
+The mock target exercises the API and scoring pipeline. For a benchmark run
+against a real model, configure a compatible inference endpoint in both
+profiles. [Kind profiles and offline testing](benchmark-onboarding/references/kind.md)
+
+### Remote OpenShift cluster
+
+1. Sign in to OpenShift and the test image registry. Use `oc config current-context`
+   to find your kubeconfig context. Gather the test tenant, the host and
+   in-cluster EvalHub URLs, a writable test image repository, and the model name,
+   endpoint, and auth Secret name. The example uses an S3 fixture. Gather its
+   bucket, endpoint URL, and Secret name. Use Secret names in the profile and keep
+   credentials in their existing stores.
+
+2. Save this template as `.evalhub/openshift.json` in your agent's starting
+   directory. Replace the example values with your test environment's values.
+
+   ```json
+   {
+     "kube_context": "example-test-context",
+     "tenant": "evalhub-test",
+     "evalhub_url": "https://evalhub-test.example.org",
+     "evalhub_service_url": "https://evalhub.evalhub-test.svc.cluster.local:8443",
+     "test_image_repository": "quay.io/example/evalhub-adapter-test",
+     "model": {
+       "name": "example-model",
+       "url": "http://model.inference.svc.cluster.local:8000/v1",
+       "auth_secret_ref": "model-auth"
+     },
+     "test_data_s3": {
+       "bucket": "evalhub-test-fixtures",
+       "endpoint_url": "http://minio.storage.svc.cluster.local:9000",
+       "secret_ref": "test-data-s3"
+     }
+   }
+   ```
+
+   For a PVC fixture, replace `test_data_s3` with `test_data_pvc` containing
+   `claim_name` and `sub_path`. For a separate disconnected deployment, save a
+   second complete profile and add `"disconnected_profile": "openshift-disconnected.json"`
+   to the connected profile. The path is relative to its directory.
+   [Profile reference](benchmark-onboarding/references/environment.md)
+
+3. Paste the prompt and replace the three benchmark inputs for your task.
+
+   ```text
+   Use benchmark-onboarding with .evalhub/openshift.json.
+   Benchmark: DROP
+   Provider: inspect
+   Upstream task URL: https://github.com/UKGovernmentBEIS/inspect_evals/blob/v0.26.0/src/inspect_evals/drop/drop.py
+   Run connected and disconnected tests. Use scoped egress restrictions for the disconnected jobs.
+   ```
 
 ## Why these are separate plugins
 
