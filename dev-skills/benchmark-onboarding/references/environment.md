@@ -83,5 +83,5 @@ to cluster commands, and keep cluster, registry, and GitHub credentials in
 their existing credential stores. Store resource references only in the
 profile. Keep deployment-specific profiles local to the workspace and outside
 commits and PRs: they name clusters, tenants, and Secrets even when they hold
-no credentials, so add `.evalhub/` to `.git/info/exclude` in the checkout where
+no credentials, so add `.evalhub/` to `$(git rev-parse --git-path info/exclude)` in the checkout where
 the agent starts, or keep the profiles outside the repository.

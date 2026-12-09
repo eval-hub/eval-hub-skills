@@ -90,9 +90,9 @@ and contains this benchmark's fixture before using it.
   and import it using the kind engine that owns the cluster:
 
   ```bash
-  KIND_CLUSTER_NAME=evalhub-dev
+  KIND_CLUSTER_NAME="<kind_cluster_name from selected profile>"  # e.g., evalhub-dev for the standard deployment
   IMAGE_ARCHIVE=/tmp/adapter-image.tar
-  kind load image-archive --name "$KIND_CLUSTER_NAME" "$IMAGE_ARCHIVE"
+  KIND_EXPERIMENTAL_PROVIDER="<verified-engine (docker or podman) that owns the cluster>" kind load image-archive --name "$KIND_CLUSTER_NAME" "$IMAGE_ARCHIVE"
   ```
 
   For a node-loaded image, set the temporary provider runtime to the exact tag
