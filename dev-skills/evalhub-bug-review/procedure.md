@@ -1,8 +1,7 @@
 # evalhub-bug-review procedure
 
 Detailed commands, per-repository signals and verification probes for the steps
-in [SKILL.md](SKILL.md). Follow the steps in order; do not skip Step 0, Step 2 or
-Step 5.
+in [SKILL.md](SKILL.md). Follow the steps in order; do not skip Step 0, Step 2, Step 5 or Step 8.
 
 ## Step 0 — Identify the repository under review
 
@@ -271,3 +270,35 @@ image in contrib), open questions. If nothing is wrong, say
   - contrib: there is no `assisted-by-trailer` target. Match the trailers the
     repository already uses (`Assisted-by: <model> (<harness>)` and
     `Signed-off-by: ...`), and ask rather than inventing a model name.
+
+## Step 8 — Clean up temporary resources
+
+Remove all temporary state created for this review — workspaces, worktrees,
+cloned checkouts, temporary branches, stash entries, temp files/dirs and
+downloaded artifacts — so the checkout is as found. Run unconditionally at
+the end of the review, even when findings are empty or a step failed, and do
+not delete pre-existing worktrees, branches or stashes that were present
+before the review.
+
+1. Restore the original branch/checkout recorded in Step 0/Step 1 and pop or
+   drop only stashes you created.
+2. Remove only the worktrees, workspaces, branches, clones and temp paths you
+   created for this review (track them as you go; never `rm -rf` a cache
+   directory that was in the Step 5 baseline).
+3. Verify no leftover state remains:
+
+```bash
+# baseline captured in Step 5: git status --porcelain --ignored
+orig_branch=$(git rev-parse --abbrev-ref HEAD)  # or the branch saved in Step 0
+git checkout "$orig_branch" 2>/dev/null || true
+# delete only what this review created — replace names with your tracked list
+git worktree list
+git worktree remove <path> --force  # if you created a worktree/workspace
+git branch -D <temp-branch>         # if you created a temporary branch
+git stash pop  # or: git stash drop refs/stash@{0}  — only if you stashed
+rm -rf /tmp/evalhub-bug-review-* "$TMPDIR"/evalhub-bug-review-* 2>/dev/null; true
+# final verification — matches baseline except pre-existing ignored files
+git status --porcelain --ignored
+git branch --list
+git worktree list
+```
