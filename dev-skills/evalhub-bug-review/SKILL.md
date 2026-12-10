@@ -44,7 +44,7 @@ pass to `review-security`, style nits to the repository's own formatter/linter.
 
 ## Procedure
 
-Follow the steps in order. Do not skip Step 0, Step 2 or Step 5.
+Follow the steps in order. Do not skip Step 0, Step 2, Step 5 or Step 8.
 
 ### Step 0 — Identify the repository under review
 
@@ -138,6 +138,15 @@ first, then the repository's own gate), or **commit** (Conventional Commits,
 adapter scope for contrib, and the repository's own sign-off/trailer rules —
 never guess the trailer). Detail:
 [procedure.md](procedure.md#step-7--optional-follow-ups-only-when-asked).
+
+### Step 8 — Clean up temporary resources
+
+Delete every temporary resource created for this review — workspaces,
+worktrees, cloned checkouts, temporary branches, temp files/dirs
+and downloaded artifacts — and restore the original branch/checkout. Runs
+unconditionally at the end of the review, even if findings were empty or a step
+failed. This procedure creates no stashes, so do not delete or pop any stash
+that existed before the review. Detail: [procedure.md](procedure.md#step-8--clean-up-temporary-resources).
 
 ## Additional resources
 
