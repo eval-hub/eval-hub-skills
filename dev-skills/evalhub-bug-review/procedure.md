@@ -32,6 +32,15 @@ State the repository and the checklist range you are using in the report's
 summary line. Everything below that names Go commands applies only to eval-hub;
 contrib verification commands are in Step 5b.
 
+Save the original checkout before any review-time changes so Step 8 can
+restore it without re-deriving (which would capture a temporary review branch):
+
+```bash
+orig_branch=$(git rev-parse --abbrev-ref HEAD)
+orig_commit=$(git rev-parse HEAD)
+if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
+```
+
 ## Step 1 — Resolve the review target
 
 Accept a PR number/URL, branch, commit range, or "uncommitted". **Validate** that
@@ -280,8 +289,9 @@ the end of the review, even when findings are empty or a step failed, and do
 not delete pre-existing worktrees, branches or stashes that were present
 before the review.
 
-1. Restore the original branch/checkout recorded in Step 0/Step 1 and pop or
-   drop only stashes you created.
+1. Restore the original branch/checkout recorded in Step 0 (do not re-derive
+   it at cleanup time). This procedure creates no stashes, so do not pop or
+   drop any stash.
 2. Remove only the worktrees, workspaces, branches, clones and temp paths you
    created for this review (track them as you go; never `rm -rf` a cache
    directory that was in the Step 5 baseline).
@@ -289,14 +299,18 @@ before the review.
 
 ```bash
 # baseline captured in Step 5: git status --porcelain --ignored
-orig_branch=$(git rev-parse --abbrev-ref HEAD)  # or the branch saved in Step 0
-git checkout "$orig_branch" 2>/dev/null || true
+# original branch/commit saved in Step 0 before any review-time changes — do not re-derive here
+#   orig_branch=$(git rev-parse --abbrev-ref HEAD)
+#   orig_commit=$(git rev-parse HEAD)
+#   if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
+# restore using the saved value — preserve diagnostics and report checkout failure
+git checkout "$orig_ref"
 # delete only what this review created — replace names with your tracked list
 git worktree list
 git worktree remove <path> --force  # if you created a worktree/workspace
 git branch -D <temp-branch>         # if you created a temporary branch
-git stash pop  # or: git stash drop refs/stash@{0}  — only if you stashed
-rm -rf /tmp/evalhub-bug-review-* "$TMPDIR"/evalhub-bug-review-* 2>/dev/null; true
+# remove only explicitly recorded temporary paths you created (track them as you go)
+# e.g., rm -rf "$tmp_dir"  # only if $tmp_dir was created by this review; skip if no path was created
 # final verification — matches baseline except pre-existing ignored files
 git status --porcelain --ignored
 git branch --list
