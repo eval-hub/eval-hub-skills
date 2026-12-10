@@ -33,12 +33,20 @@ summary line. Everything below that names Go commands applies only to eval-hub;
 contrib verification commands are in Step 5b.
 
 Save the original checkout before any review-time changes so Step 8 can
-restore it without re-deriving (which would capture a temporary review branch):
+restore it without re-deriving (which would capture a temporary review branch).
+Save the checkout path before switching directories (current directory may become
+a temporary clone during the review):
 
 ```bash
 orig_branch=$(git rev-parse --abbrev-ref HEAD)
 orig_commit=$(git rev-parse HEAD)
 if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
+orig_dir=$(pwd)  # or: git rev-parse --show-toplevel
+# Steps 0–8 must run in the same persistent shell so $orig_ref/$orig_dir remain
+# available; if Step 8 runs in a separate shell, persist and recover:
+#   echo "$orig_ref" > "$TMPDIR/evalhub-bug-review-orig-ref"
+#   echo "$orig_dir" > "$TMPDIR/evalhub-bug-review-orig-dir"
+# (track the file path you used and remove it in Step 8)
 ```
 
 ## Step 1 — Resolve the review target
@@ -179,12 +187,14 @@ read-only where cheap, and never let a tool mutate the working tree unasked.
 
 ```bash
 before=$(git status --porcelain --ignored)  # baseline, before any probe
+before_ignored=$(git ls-files --others --ignored --exclude-standard | sort)  # already-existing ignored dirs report only parent (e.g., !! bin/); record individual files for bin/tools/lint detection
 gofmt -l .                # lists unformatted files; make fmt would rewrite them
 make lint && go build ./...
 go test ./internal/eval_hub/<pkg>/... -run '<TestName>' -count=1
 make verify-api-docs      # only when docs/src/openapi.yaml changed
 git diff --stat           # tracked files: must show no change from the review
 diff <(echo "$before") <(git status --porcelain --ignored)   # new/changed entries
+diff <(echo "$before_ignored") <(git ls-files --others --ignored --exclude-standard | sort)  # detects new files inside already-ignored parent
 ```
 
 `make lint` installs golangci-lint under `bin/tools/`, and `make
@@ -203,6 +213,7 @@ side-effect-free checks first, and reuse an existing adapter venv when present:
 ```bash
 root=$(git rev-parse --show-toplevel)          # probes cd into the adapter
 before=$(git -C "$root" status --porcelain --ignored)   # baseline, before any probe
+before_ignored=$(git -C "$root" ls-files --others --ignored --exclude-standard | sort)  # already-existing ignored dirs report only parent; record individual files
 git diff --stat                                   # unchanged tracked files
 # syntax only, no __pycache__ written
 python3 -c 'import ast; ast.parse(open("adapters/<name>/main.py").read())'
@@ -223,6 +234,7 @@ cd adapters/<name> && PYTHONDONTWRITEBYTECODE=1 \
 .venv/bin/python -m ruff check .
 # only the entries the review itself created; the rest was in the baseline
 diff <(echo "$before") <(git -C "$root" status --porcelain --ignored)
+diff <(echo "$before_ignored") <(git -C "$root" ls-files --others --ignored --exclude-standard | sort)  # detects new files inside already-ignored parent
 ```
 
 `uv run --with pyyaml` creates no `.venv` at the repository root (there is no
@@ -299,20 +311,31 @@ before the review.
 
 ```bash
 # baseline captured in Step 5: git status --porcelain --ignored
-# original branch/commit saved in Step 0 before any review-time changes — do not re-derive here
+# plus before_ignored=$(git ls-files --others --ignored --exclude-standard | sort)
+# for already-existing ignored directories (see Step 5 notes on bin/tools/lint)
+# original branch/commit and directory saved in Step 0 before any review-time changes — do not re-derive here
 #   orig_branch=$(git rev-parse --abbrev-ref HEAD)
 #   orig_commit=$(git rev-parse HEAD)
 #   if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
-# restore using the saved value — preserve diagnostics and report checkout failure
-git checkout "$orig_ref"
+#   orig_dir=$(pwd)  # saved before switching directories
+# if Step 8 runs in a separate shell, recover (otherwise Steps 0–8 must run in the same persistent shell):
+#   [ -n "$orig_ref" ] || orig_ref=$(cat "$TMPDIR/evalhub-bug-review-orig-ref")
+#   [ -n "$orig_dir" ] || orig_dir=$(cat "$TMPDIR/evalhub-bug-review-orig-dir")
+# restore in the original checkout directory — current directory may be a temporary clone
+git -C "$orig_dir" checkout "$orig_ref"
 # delete only what this review created — replace names with your tracked list
 git worktree list
 git worktree remove <path> --force  # if you created a worktree/workspace
 git branch -D <temp-branch>         # if you created a temporary branch
 # remove only explicitly recorded temporary paths you created (track them as you go)
 # e.g., rm -rf "$tmp_dir"  # only if $tmp_dir was created by this review; skip if no path was created
-# final verification — matches baseline except pre-existing ignored files
-git status --porcelain --ignored
+# final verification — compare against baseline, including ignored directory contents
+# (git status --porcelain --ignored reports only parent like '!! bin/' when bin/ already ignored;
+#  enumerate ignored files individually to detect new leftovers such as bin/tools/lint)
+diff <(echo "$before") <(git -C "$orig_dir" status --porcelain --ignored)
+diff <(echo "$before_ignored") <(git -C "$orig_dir" ls-files --others --ignored --exclude-standard 2>/dev/null | sort)
 git branch --list
 git worktree list
+# if you persisted orig_ref/orig_dir to a file, remove the tracked file now:
+#   rm -f "$TMPDIR/evalhub-bug-review-orig-ref" "$TMPDIR/evalhub-bug-review-orig-dir"
 ```
