@@ -142,10 +142,11 @@ never guess the trailer). Detail:
 ### Step 8 — Clean up temporary resources
 
 Delete every temporary resource created for this review — workspaces,
-worktrees, cloned checkouts, temporary branches, stash entries, temp files/dirs
+worktrees, cloned checkouts, temporary branches, temp files/dirs
 and downloaded artifacts — and restore the original branch/checkout. Runs
 unconditionally at the end of the review, even if findings were empty or a step
-failed. Detail: [procedure.md](procedure.md#step-8--clean-up-temporary-resources).
+failed. This procedure creates no stashes, so do not delete or pop any stash
+that existed before the review. Detail: [procedure.md](procedure.md#step-8--clean-up-temporary-resources).
 
 ## Additional resources
 

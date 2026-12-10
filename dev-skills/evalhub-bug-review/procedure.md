@@ -41,12 +41,19 @@ a temporary clone during the review):
 orig_branch=$(git rev-parse --abbrev-ref HEAD)
 orig_commit=$(git rev-parse HEAD)
 if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
-orig_dir=$(pwd)  # or: git rev-parse --show-toplevel
+orig_dir=$(git rev-parse --show-toplevel)
 # Steps 0–8 must run in the same persistent shell so $orig_ref/$orig_dir remain
-# available; if Step 8 runs in a separate shell, persist and recover:
-#   echo "$orig_ref" > "$TMPDIR/evalhub-bug-review-orig-ref"
-#   echo "$orig_dir" > "$TMPDIR/evalhub-bug-review-orig-dir"
-# (track the file path you used and remove it in Step 8)
+# available; if Step 8 runs in a separate shell, persist and recover with a
+# fallback for unset TMPDIR and unique names when concurrent reviews are possible:
+#   tmp_ref=$(mktemp "${TMPDIR:-/tmp}/evalhub-bug-review-orig-ref.XXXXXX")
+#   tmp_dir_file=$(mktemp "${TMPDIR:-/tmp}/evalhub-bug-review-orig-dir.XXXXXX")
+#   echo "$orig_ref" > "$tmp_ref"
+#   echo "$orig_dir" > "$tmp_dir_file"
+# For a single review without mktemp you may use the fixed paths below, but
+# concurrent reviews will overwrite them — prefer mktemp in that case:
+#   echo "$orig_ref" > "${TMPDIR:-/tmp}/evalhub-bug-review-orig-ref"
+#   echo "$orig_dir" > "${TMPDIR:-/tmp}/evalhub-bug-review-orig-dir"
+# Track whichever file path you created and remove it in Step 8.
 ```
 
 ## Step 1 — Resolve the review target
@@ -188,6 +195,9 @@ read-only where cheap, and never let a tool mutate the working tree unasked.
 ```bash
 before=$(git status --porcelain --ignored)  # baseline, before any probe
 before_ignored=$(git ls-files --others --ignored --exclude-standard | sort)  # already-existing ignored dirs report only parent (e.g., !! bin/); record individual files for bin/tools/lint detection
+# if Step 8 may run in a separate shell, persist baselines for recovery:
+#   printf '%s\n' "$before" > "${TMPDIR:-/tmp}/evalhub-bug-review-before"
+#   printf '%s\n' "$before_ignored" > "${TMPDIR:-/tmp}/evalhub-bug-review-before-ignored"
 gofmt -l .                # lists unformatted files; make fmt would rewrite them
 make lint && go build ./...
 go test ./internal/eval_hub/<pkg>/... -run '<TestName>' -count=1
@@ -214,6 +224,9 @@ side-effect-free checks first, and reuse an existing adapter venv when present:
 root=$(git rev-parse --show-toplevel)          # probes cd into the adapter
 before=$(git -C "$root" status --porcelain --ignored)   # baseline, before any probe
 before_ignored=$(git -C "$root" ls-files --others --ignored --exclude-standard | sort)  # already-existing ignored dirs report only parent; record individual files
+# if Step 8 may run in a separate shell, persist baselines for recovery:
+#   printf '%s\n' "$before" > "${TMPDIR:-/tmp}/evalhub-bug-review-before"
+#   printf '%s\n' "$before_ignored" > "${TMPDIR:-/tmp}/evalhub-bug-review-before-ignored"
 git diff --stat                                   # unchanged tracked files
 # syntax only, no __pycache__ written
 python3 -c 'import ast; ast.parse(open("adapters/<name>/main.py").read())'
@@ -295,11 +308,12 @@ image in contrib), open questions. If nothing is wrong, say
 ## Step 8 — Clean up temporary resources
 
 Remove all temporary state created for this review — workspaces, worktrees,
-cloned checkouts, temporary branches, stash entries, temp files/dirs and
+cloned checkouts, temporary branches, temp files/dirs and
 downloaded artifacts — so the checkout is as found. Run unconditionally at
 the end of the review, even when findings are empty or a step failed, and do
 not delete pre-existing worktrees, branches or stashes that were present
-before the review.
+before the review. This procedure creates no stashes, so do not delete any
+stash entry that existed before the review.
 
 1. Restore the original branch/checkout recorded in Step 0 (do not re-derive
    it at cleanup time). This procedure creates no stashes, so do not pop or
@@ -313,15 +327,21 @@ before the review.
 # baseline captured in Step 5: git status --porcelain --ignored
 # plus before_ignored=$(git ls-files --others --ignored --exclude-standard | sort)
 # for already-existing ignored directories (see Step 5 notes on bin/tools/lint)
-# original branch/commit and directory saved in Step 0 before any review-time changes — do not re-derive here
+# original branch/commit and directory saved in Step 0 before any review-time changes — do not re-derive here:
 #   orig_branch=$(git rev-parse --abbrev-ref HEAD)
 #   orig_commit=$(git rev-parse HEAD)
 #   if [ "$orig_branch" = "HEAD" ]; then orig_ref="$orig_commit"; else orig_ref="$orig_branch"; fi
-#   orig_dir=$(pwd)  # saved before switching directories
+#   orig_dir=$(git rev-parse --show-toplevel)
 # if Step 8 runs in a separate shell, recover (otherwise Steps 0–8 must run in the same persistent shell):
-#   [ -n "$orig_ref" ] || orig_ref=$(cat "$TMPDIR/evalhub-bug-review-orig-ref")
-#   [ -n "$orig_dir" ] || orig_dir=$(cat "$TMPDIR/evalhub-bug-review-orig-dir")
+#   [ -n "$orig_ref" ] || orig_ref=$(cat "${TMPDIR:-/tmp}/evalhub-bug-review-orig-ref" 2>/dev/null)
+#   [ -n "$orig_dir" ] || orig_dir=$(cat "${TMPDIR:-/tmp}/evalhub-bug-review-orig-dir" 2>/dev/null)
+#   [ -n "$before" ] || before=$(cat "${TMPDIR:-/tmp}/evalhub-bug-review-before" 2>/dev/null)
+#   [ -n "$before_ignored" ] || before_ignored=$(cat "${TMPDIR:-/tmp}/evalhub-bug-review-before-ignored" 2>/dev/null)
+# if you used mktemp for unique per-review files, recover from those paths instead:
+#   [ -n "$orig_ref" ] || orig_ref=$(cat "$tmp_ref" 2>/dev/null)
+#   [ -n "$orig_dir" ] || orig_dir=$(cat "$tmp_dir_file" 2>/dev/null)
 # restore in the original checkout directory — current directory may be a temporary clone
+# (checkout failure is visible; do not hide diagnostics with 2>/dev/null || true)
 git -C "$orig_dir" checkout "$orig_ref"
 # delete only what this review created — replace names with your tracked list
 git worktree list
@@ -336,6 +356,8 @@ diff <(echo "$before") <(git -C "$orig_dir" status --porcelain --ignored)
 diff <(echo "$before_ignored") <(git -C "$orig_dir" ls-files --others --ignored --exclude-standard 2>/dev/null | sort)
 git branch --list
 git worktree list
-# if you persisted orig_ref/orig_dir to a file, remove the tracked file now:
-#   rm -f "$TMPDIR/evalhub-bug-review-orig-ref" "$TMPDIR/evalhub-bug-review-orig-dir"
+# remove the persisted tracking files you created for separate-shell recovery:
+rm -f "${TMPDIR:-/tmp}/evalhub-bug-review-orig-ref" "${TMPDIR:-/tmp}/evalhub-bug-review-orig-dir" \
+      "${TMPDIR:-/tmp}/evalhub-bug-review-before" "${TMPDIR:-/tmp}/evalhub-bug-review-before-ignored"
+# if you used mktemp, remove those unique files instead: rm -f "$tmp_ref" "$tmp_dir_file"
 ```
