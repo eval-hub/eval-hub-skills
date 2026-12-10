@@ -139,6 +139,8 @@ once its other requirements pass.
 
 ## API scenarios and cluster validation
 
+### Scenario wiring
+
 Read `eval-hub/tests/features/README.md` and nearby scenarios for the current
 tags and payload helpers. Add focused connected and disconnected scenarios with
 the repository's `@connected`, `@disconnected`, `@cluster`, and provider/evaluation
@@ -146,11 +148,15 @@ annotations as appropriate. Use the Jsonnet benchmark helper when available so
 connected tokenizer defaults and disconnected `test_data_ref` behavior match
 the test harness.
 
+### Connected runs
+
 For connected runs, submit through the EvalHub API using the intended provider,
 model endpoint, and an existing auth Secret reference. Confirm the request is
 accepted, the job and benchmark reach a terminal successful state, the dataset
 and tokenizer load, expected metrics and metadata are returned, and the sample
 limit is honored.
+
+### Disconnected staging and egress
 
 For disconnected runs, stage the exact dataset cache and tokenizer at the
 fixture location expected by the adapter. Ensure the evaluation job is subject
@@ -184,6 +190,8 @@ separate-pod proxy, service-mesh, or CNI-specific enforcement design.
 If an init container fails before the adapter starts, capture its logs and
 Kubernetes Job state because the EvalHub API may not receive a terminal event.
 
+### Offline fixture detection
+
 Check how the selected adapter detects offline fixtures. For example, Inspect
 detects staged Hub data under `/test_data/hub` and enables `HF_HUB_OFFLINE`,
 `HF_DATASETS_OFFLINE`, and `TRANSFORMERS_OFFLINE` for its `inspect eval`
@@ -196,6 +204,8 @@ loaded the dataset and tokenizer from the staged paths. Verify the flags in
 the evaluation subprocess when the adapter uses them. Check adapter logs and
 available network telemetry for unexpected Hub calls or download attempts.
 
+### Image and platform checks
+
 Build with the repository's image target and inspect the selected cluster node
 architecture (`kubernetes.io/arch`). Rebuild for the target platform if the
 local Podman host produced a different architecture. Use a unique test image
@@ -203,6 +213,8 @@ tag, verify its digest, deliver it through the test registry or load it into
 the selected kind nodes, and record the actual image running in the
 evaluation pod. Do not overwrite shared
 `latest` or production tags.
+
+### Pass criteria and evidence
 
 For a successful disconnected case, record staged asset usage, applicable
 offline flags, and network-policy evidence. A blocked Hugging Face probe

@@ -81,10 +81,29 @@ repository the skill operates on.
 
 ## Benchmark onboarding
 
-Sign in to GitHub and provide the **benchmark name**, **EvalHub provider ID**,
+After installing the plugin, invoke `/benchmark-onboarding:benchmark-onboarding`
+and sign in to GitHub. Provide the **benchmark name**, **EvalHub provider ID**,
 and **upstream task URL**. Both workflows run connected and disconnected tests.
 Provide an approved source for any gated dataset or tokenizer the skill needs
 to stage. The skill records the results in a QA report for the onboarding PRs.
+
+The skill resolves its target profile from the path in your request, then
+`BENCHMARK_ONBOARDING_PROFILE`, then the nearest
+`.evalhub/benchmark-onboarding.json` at or above the starting directory. Save a
+default profile there when you do not want to repeat the path in every request.
+See the [profile reference](benchmark-onboarding/references/environment.md).
+
+Profiles name clusters, tenants, and Secrets even when they hold no credentials,
+so never commit them. Add `.evalhub/` to `.git/info/exclude` in the checkout
+where you start the agent, or keep the profiles outside the repository.
+
+The validated pilot run onboards `ethics_justice` through the `lm-eval` adapter:
+[`eval-hub-contrib#331`](https://github.com/eval-hub/eval-hub-contrib/pull/331)
+holds the QA report and
+[`eval-hub#1329`](https://github.com/eval-hub/eval-hub/pull/1329) holds the
+catalog and API coverage. Reproduce it first when you want a known-good
+connected and disconnected baseline. The walkthroughs below use `inspect` with
+`DROP` because they run against the bundled kind mock target.
 
 ### Local kind cluster
 
