@@ -35,10 +35,12 @@ contrib verification commands are in Step 5b.
 Record the review target before reading any code, and keep it in the report:
 
 - repository (`owner/name`), the PR URL or a branch/commit-range/"uncommitted" target, and the base ref Step 1 resolved;
-- base SHA (`git rev-parse origin/<base>`), merge base (`git merge-base origin/<base> HEAD`), and the reviewed head SHA (`git rev-parse HEAD`, or `headRefOid` from `gh pr view`);
+- base SHA (`git rev-parse origin/<base>`), merge base (`git merge-base origin/<base> HEAD`), and the reviewed head SHA — for a PR, `headRefOid` from `gh pr view <n> --json headRefOid`; for a branch/commit-range/"uncommitted" target, `git rev-parse HEAD` — recorded separately from the **inspected source SHA**: the `git rev-parse HEAD` of the tree the review actually reads;
 - scope — a full review, a fixes-only follow-up, or a named subset — and whether it was narrowed by the user.
 
-Check that the files and tests being inspected match the requested revision: the PR's changed-file list (`gh pr view <n> --json files`) must match `git diff --name-only $(git merge-base origin/<base> HEAD)...HEAD`, and a local probe must match the working tree you were asked to review. For a working-tree target, include staged, unstaged and relevant untracked files (`git status --porcelain`), and label that evidence as **local** — the pushed PR may differ from it. Keep local evidence and pushed-PR evidence separate in the report.
+Check that the files and tests being inspected match the requested revision: the PR's changed-file list (`gh pr view <n> --json files`) must match `git diff --name-only $(git merge-base origin/<base> HEAD)...HEAD`, and a local probe must match the working tree you were asked to review. For a working-tree target, include staged, unstaged and relevant untracked files (`git status --porcelain`), and label that evidence as **local** — the pushed PR may differ from it. Keep local evidence and pushed-PR evidence separate in the report. This file-list match is a sanity check only — it does not bind your evidence to the pushed PR head.
+
+Before treating local source as PR evidence, bind it to the pushed head: the inspected source SHA must equal `headRefOid` from `gh pr view <n> --json headRefOid`. Verify it (`test "$(git rev-parse HEAD)" = "$(gh pr view <n> --json headRefOid --jq .headRefOid)"`), or inspect source pinned to that SHA instead (a temporary worktree or clone at `headRefOid`, removed in Step 8, or blobs read via `git show <headRefOid>:<path>`). Matching filenames and the Step 6 remote-head re-check do not bind the evidence either — they detect drift after the fact, not what was inspected. If the local tree cannot be matched to `headRefOid` and you do not pin to it, label the evidence **local** and scope every claim to the local tree — never present it as the pushed PR. Record the inspected source SHA in the report's history block; when it differs from `headRefOid`, say so in `Coverage`.
 
 Save the original checkout before any review-time changes so Step 8 can
 restore it without re-deriving (which would capture a temporary review branch).
@@ -74,7 +76,10 @@ resolve the base branch first (`gh repo view --json defaultBranchRef --jq
 ```bash
 base_sha=$(git rev-parse "origin/<base>")
 mb=$(git merge-base "origin/<base>" HEAD)   # branch target: diff from merge base
-head_sha=$(git rev-parse HEAD)              # for a PR, also: gh pr view <n> --json headRefOid
+head_sha=$(git rev-parse HEAD)              # branch/commit-range/"uncommitted" targets
+# for a PR target, the reviewed head is the remote headRefOid, not HEAD:
+#   head_sha=$(gh pr view <n> --json headRefOid --jq .headRefOid)
+inspected_sha=$(git rev-parse HEAD)         # the tree actually inspected; for PR evidence it must equal headRefOid
 gh pr view <n> --json number,title,url,state,isDraft,author,baseRefName,headRefName,body,files,headRefOid
 gh pr diff <n>
 gh pr view <n> --json commits --jq '.commits[] | "\(.oid[0:8]) \(.messageHeadline)"'
@@ -83,16 +88,21 @@ git status --porcelain && git diff && git diff --cached && git ls-files --others
 ```
 
 The base branch, base SHA, merge base and head SHA resolved here (`<base>`,
-`$base_sha`, `$mb`, `$head_sha`) are the review target that later steps reuse; do not
-re-resolve them against a different repository or assume the working directory's
-default branch. For an "uncommitted" target, the reviewed evidence is the local tree —
+`$base_sha`, `$mb`, `$head_sha`) are the review target that later steps reuse;
+the inspected source SHA (`$inspected_sha`) is tracked separately and carried
+into the report's history block. Do not re-resolve them against a different
+repository or assume the working directory's default branch. For an
+"uncommitted" target, the reviewed evidence is the local tree —
 staged, unstaged and relevant untracked files — and must be labelled **local** in the
 report rather than presented as if it were the pushed PR. Never infer an earlier
 review's SHA from the parent commit of this head (see Step 2).
 
 Stay read-only: never check out, stash, rebase, or reset the working tree
 unasked. An empty diff — or one touching only generated or ignored files — ends
-the review in one sentence; do not invent findings. What counts as ignorable
+a first review in one sentence; do not invent findings. When a repeat review
+has an earlier open finding, an empty diff does not end the review: continue to
+Step 2's history reconciliation and to Steps 5–6 so the comparison against the
+prior report is produced (see Step 2b and Step 6). What counts as ignorable
 differs by repository:
 
 - eval-hub: `docs/openapi*.{yaml,json}`, `docs/index*.html`, `bin/`, coverage
@@ -127,10 +137,21 @@ Look for the last comparable report, in priority order:
 3. accessible PR reviews and threads —
 
    ```bash
-   gh api repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | {id, user: .user.login, state, submitted_at}'
-   gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | {id, path, line, in_reply_to_id}'
-   gh api repos/{owner}/{repo}/issues/<n>/comments --jq '.[] | {id, user: .user.login, created_at}'
+   # retain the report contents (`body`) and the commit each review/inline
+   # comment was made against (`commit_id`) — both are needed to decide
+   # whether a candidate is a usable earlier report
+   gh api repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | {id, user: .user.login, state, submitted_at, commit_id, body}'
+   gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | {id, user: .user.login, path, line, in_reply_to_id, commit_id, original_commit_id, created_at, body}'
+   gh api repos/{owner}/{repo}/issues/<n>/comments --jq '.[] | {id, user: .user.login, created_at, body}'
    ```
+
+   Read the `body` of each candidate before ruling it out — it carries the
+   report text (scope, findings, IDs) — and keep `commit_id` (and
+   `original_commit_id` for inline comments) as the SHA that review refers to.
+   If output is truncated, paginated away or otherwise missing the fields you
+   need, fetch the candidate before deciding there is no usable history:
+   `gh api repos/{owner}/{repo}/pulls/<n>/reviews/<review-id>` or
+   `gh api repos/{owner}/{repo}/pulls/<n>/comments/<comment-id>`.
 
 For each candidate prior report, record: its reference, the SHA it reviewed,
 its scope, and its finding IDs. Then:
@@ -464,11 +485,15 @@ Mark each finding **confirmed** (provable from code or reproduced) or
 
 ## Step 6 — Report
 
-**Re-check the PR head before writing.** Run `gh pr view <n> --json headRefOid`
-(or `git rev-parse HEAD`) and compare it with the `$head_sha` recorded in Steps
-0–1. If the head moved, identify the reviewed SHA, list the unreviewed changes
-(files and commits) explicitly in `Coverage`, and never attribute findings to
-code you did not read. Do not re-review silently and report as if you had.
+**Re-check the head before writing.** For a PR target, run `gh pr view <n>
+--json headRefOid` — the remote PR head, not `git rev-parse HEAD`, which only
+sees the local checkout and cannot detect a push made during the review — and
+compare it with the `headRefOid` recorded in Steps 0–1. Use `git rev-parse
+HEAD` only for local targets (branch, commit range, "uncommitted"). If the head
+moved, identify the reviewed SHA, include the required unreviewed-changes
+notice in `Coverage` — the files and commits pushed since the reviewed SHA —
+and never attribute findings to code you did not read. Do not re-review
+silently and report as if you had.
 
 Use [report-template.md](report-template.md): a summary line naming the
 repository, the checklist range and the reviewed SHA; when an earlier report

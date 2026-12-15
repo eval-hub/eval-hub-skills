@@ -4,7 +4,7 @@ Use exactly this shape for Step 6 of [SKILL.md](SKILL.md), and rate each finding
 with the rubric in §2. Keep it compact: a reviewer should be able to read the
 table, pick a row, and see the justification in `Details`. A report must be
 **reusable**: it carries the history (base SHA, merge base, prior reviewed SHA,
-current head) in the output itself, so the next review — or a different tool —
+reviewed head, inspected source SHA) in the output itself, so the next review — or a different tool —
 can continue without writing files, posting comments, or guessing.
 
 ## 1. Summary line
@@ -22,10 +22,12 @@ eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 chang
 
 Directly below the summary line, add the history block. It is what makes the
 report reusable, and it is mandatory — never infer the prior SHA from a parent
-commit:
+commit. `inspected source` is the SHA of the tree actually read; for PR
+targets it must equal `headRefOid` (or the evidence is labelled **local**, and
+`Coverage` says so):
 
 ```text
-History: merge base e4f5g6h, prior review at 7i8j9k0 (fixes-only scope), reviewed head a1b2c3d. Generated files excluded per Step 1.
+History: merge base e4f5g6h, prior review at 7i8j9k0 (fixes-only scope), reviewed head a1b2c3d, inspected source a1b2c3d. Generated files excluded per Step 1.
 ```
 
 No findings (the repository and range still say what was reviewed):
@@ -70,7 +72,7 @@ coverage.
 
 ```markdown
 eval-hub (checklists.md §1–§12) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 1, High: 1, Medium: 1, Low: 0)
-History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d.
+History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d, inspected source a1b2c3d.
 
 | Severity | Location (file:line) | Finding |
 |----------|----------------------|---------|
@@ -83,7 +85,7 @@ History: merge base e4f5g6h, prior review at none (first review), reviewed head 
 
 ```markdown
 eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 0, High: 2, Medium: 1, Low: 0)
-History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d.
+History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d, inspected source a1b2c3d.
 
 | Severity | Location (file:line) | Finding |
 |----------|----------------------|---------|
@@ -133,7 +135,7 @@ use `unknown` rather than blame a fix without evidence.
 >
 > ```markdown
 > eval-hub (checklists.md §1–§12) — Found 2 bugs in 7 changed files at H2 (Critical: 0, High: 1, Medium: 1, Low: 0)
-> History: merge base B, prior review at H1 (full scope), reviewed head H2.
+> History: merge base B, prior review at H1 (full scope), reviewed head H2, inspected source H2.
 >
 > | ID | Change since H1 | Evidence at H2 |
 > |---|---|---|
@@ -355,7 +357,7 @@ needed. `Coverage` must also carry:
   **not run** and why), and every skipped check with its reason;
 - any change in scope versus the prior review, and remaining unanswered
   questions;
-- the history block (base SHA, merge base, prior reviewed SHA, current head) —
+- the history block (base SHA, merge base, prior reviewed SHA, reviewed head, inspected source SHA) —
   copy it from the summary so a later repeat review can reuse it without
   writing files;
 - a line confirming the confirmed-open count was verified against the findings

@@ -37,7 +37,7 @@ Follow the steps in order. Do not skip Step 0, Step 2, Step 5 or Step 8.
 
 ### Step 0 — Identify the repository under review
 
-Never assume the working directory matches the target: read the PR URL it was supplied with, and run `gh pr view` against that URL or an explicit `--repo <owner>/<repo>`. Record the repository, target, base SHA, merge base, reviewed head SHA and scope; label working-tree (staged / unstaged / untracked) evidence as **local**, not as the pushed PR. Path signals: [procedure.md](procedure.md#step-0--identify-the-repository-under-review).
+Never assume the working directory matches the target: read the PR URL it was supplied with, and run `gh pr view` against that URL or an explicit `--repo <owner>/<repo>`. Record the repository, target, base SHA, merge base, reviewed head SHA, the inspected source SHA (which must equal `headRefOid` before local source counts as PR evidence) and scope; label working-tree (staged / unstaged / untracked) evidence as **local**, not as the pushed PR. Path signals: [procedure.md](procedure.md#step-0--identify-the-repository-under-review).
 
 ### Step 1 — Resolve the review target
 
@@ -87,7 +87,7 @@ the `provider.yaml` dump and an existing adapter venv's `pytest` (contrib — no
 
 ### Step 6 — Report
 
-Re-check the PR head before writing (`gh pr view <n> --json headRefOid`); if it moved, identify the reviewed SHA and list the unreviewed changes in `Coverage`. Use [report-template.md](report-template.md): summary line with repository, checklist range and reviewed SHA, plus a reusable history block (merge base, prior reviewed SHA, current head); a severity-sorted table (`Severity | Location | Finding`) with each finding prefixed by its stable ID; IDs reused in `Details` blocks; a **comparison** section (`| ID | Change since <prior-ref> | Evidence at <head-sha> |`) whenever a prior report exists — even if the latest diff is empty; then `Coverage` with checks run/skipped and reasons. Count each open ID once and verify totals; resolved items appear only in the comparison; never claim improved coverage from lower totals. If nothing is wrong, say `No bugs found in this diff at <sha> (M files reviewed).` with no padding.
+Re-check the PR head before writing (`gh pr view <n> --json headRefOid`); if it moved, identify the reviewed SHA and list the unreviewed changes in `Coverage`. Use [report-template.md](report-template.md): summary line with repository, checklist range and reviewed SHA, plus a reusable history block (merge base, prior reviewed SHA, reviewed head, inspected source SHA); a severity-sorted table (`Severity | Location | Finding`) with each finding prefixed by its stable ID; IDs reused in `Details` blocks; a **comparison** section (`| ID | Change since <prior-ref> | Evidence at <head-sha> |`) whenever a prior report exists — even if the latest diff is empty; then `Coverage` with checks run/skipped and reasons. Count each open ID once and verify totals; resolved items appear only in the comparison; never claim improved coverage from lower totals. If nothing is wrong, say `No bugs found in this diff at <sha> (M files reviewed).` with no padding.
 
 ### Step 7 — Optional follow-ups (only when asked)
 
