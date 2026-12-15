@@ -32,6 +32,14 @@ State the repository and the checklist range you are using in the report's
 summary line. Everything below that names Go commands applies only to eval-hub;
 contrib verification commands are in Step 5b.
 
+Record the review target before reading any code, and keep it in the report:
+
+- repository (`owner/name`), the PR URL or a branch/commit-range/"uncommitted" target, and the base ref Step 1 resolved;
+- base SHA (`git rev-parse origin/<base>`), merge base (`git merge-base origin/<base> HEAD`), and the reviewed head SHA (`git rev-parse HEAD`, or `headRefOid` from `gh pr view`);
+- scope — a full review, a fixes-only follow-up, or a named subset — and whether it was narrowed by the user.
+
+Check that the files and tests being inspected match the requested revision: the PR's changed-file list (`gh pr view <n> --json files`) must match `git diff --name-only $(git merge-base origin/<base> HEAD)...HEAD`, and a local probe must match the working tree you were asked to review. For a working-tree target, include staged, unstaged and relevant untracked files (`git status --porcelain`), and label that evidence as **local** — the pushed PR may differ from it. Keep local evidence and pushed-PR evidence separate in the report.
+
 Save the original checkout before any review-time changes so Step 8 can
 restore it without re-deriving (which would capture a temporary review branch).
 Save the checkout path before switching directories (current directory may become
@@ -64,17 +72,23 @@ resolve the base branch first (`gh repo view --json defaultBranchRef --jq
 '.defaultBranchRef.name'`) — never assume `main`.
 
 ```bash
-gh pr view <n> --json number,title,url,state,isDraft,author,baseRefName,headRefName,body,files
+base_sha=$(git rev-parse "origin/<base>")
+mb=$(git merge-base "origin/<base>" HEAD)   # branch target: diff from merge base
+head_sha=$(git rev-parse HEAD)              # for a PR, also: gh pr view <n> --json headRefOid
+gh pr view <n> --json number,title,url,state,isDraft,author,baseRefName,headRefName,body,files,headRefOid
 gh pr diff <n>
 gh pr view <n> --json commits --jq '.commits[] | "\(.oid[0:8]) \(.messageHeadline)"'
-mb=$(git merge-base "origin/<base>" HEAD)   # branch target: diff from merge base
 git diff --stat "$mb"...HEAD && git diff "$mb"...HEAD
-git status --porcelain && git diff && git diff --cached   # uncommitted target
+git status --porcelain && git diff && git diff --cached && git ls-files --others --exclude-standard   # uncommitted target
 ```
 
-The base branch and merge base resolved here (`<base>`, `$mb`) are the review
-target that later steps reuse; do not re-resolve them against a different
-repository or assume the working directory's default branch.
+The base branch, base SHA, merge base and head SHA resolved here (`<base>`,
+`$base_sha`, `$mb`, `$head_sha`) are the review target that later steps reuse; do not
+re-resolve them against a different repository or assume the working directory's
+default branch. For an "uncommitted" target, the reviewed evidence is the local tree —
+staged, unstaged and relevant untracked files — and must be labelled **local** in the
+report rather than presented as if it were the pushed PR. Never infer an earlier
+review's SHA from the parent commit of this head (see Step 2).
 
 Stay read-only: never check out, stash, rebase, or reset the working tree
 unasked. An empty diff — or one touching only generated or ignored files — ends
@@ -101,7 +115,67 @@ For a very large diff review by group and say which groups you covered:
 ## Step 2 — Build context beyond the diff hunks
 
 Read the surrounding function/file and its test file for every changed file; a
-hunk alone rarely shows the invariant that broke. Collect:
+hunk alone rarely shows the invariant that broke. Before collecting context,
+establish whether this is a repeat review.
+
+### 2a — Establish a baseline before assessing progress
+
+Look for the last comparable report, in priority order:
+
+1. the conversation — a report produced earlier in this session or thread;
+2. user-supplied reports (pasted, attached, or named in the request);
+3. accessible PR reviews and threads —
+
+   ```bash
+   gh api repos/{owner}/{repo}/pulls/<n>/reviews --jq '.[] | {id, user: .user.login, state, submitted_at}'
+   gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | {id, path, line, in_reply_to_id}'
+   gh api repos/{owner}/{repo}/issues/<n>/comments --jq '.[] | {id, user: .user.login, created_at}'
+   ```
+
+For each candidate prior report, record: its reference, the SHA it reviewed,
+its scope, and its finding IDs. Then:
+
+- **Usable history** → this is a repeat review. For every earlier finding,
+  Step 5 assigns a current disposition (verified fixed / still open /
+  regressed / invalidated / unverified) with evidence. Reuse the earlier IDs.
+- **No usable history** → perform a complete review and establish a baseline.
+  If only a previous finding is available (no reviewed SHA, no scope), recheck
+  its trigger and mark its origin **unknown** — do not guess how many bugs
+  earlier reviews missed.
+- Never infer the prior reviewed SHA from the parent commit of the current
+  head, from a merge commit's first parent, or from "whatever the PR was
+  before the latest push". If you cannot name the SHA a prior report reviewed,
+  it did not establish a baseline for the fixes you are checking.
+- Comments are evidence to check, not verdicts. A resolved thread, a 👍, or a
+  commit message ("fix: ...") cannot prove a fix — re-verify the trigger
+  against the current tree before closing anything.
+
+### 2b — Repeat reviews: map the delta against the merge base
+
+For a repeat review, inspect both:
+
+1. the **complete change** from merge base to current head —
+   `git diff --stat "$mb"...HEAD` — because unchanged base code is not this
+   PR's defect; and
+2. the **delta since the previous reviewed head** —
+   `git diff --stat <prior-sha> HEAD` — the two snapshots, compared directly.
+
+Across a rebase the prior SHA may be unreachable from the current branch; that
+is expected — compare the snapshots file-by-file instead of using a three-dot
+range with a stale merge base. Changes that landed on the base branch between
+the old and the new merge base are inherited, not introduced here: account for
+them separately and never attribute them to this PR's fixes. If the user limits
+scope to fixes, honor that scope, review only the fix paths, and label the
+result accordingly in `Coverage` ("fixes-only re-review; the rest of the diff
+was not re-reviewed").
+
+An empty or generated-only diff does not end a repeat review the way it ends a
+first one: still produce the comparison against the prior report (see Step 6
+and report-template.md), even when there is nothing new to read.
+
+### 2c — Collect context and trace each changed contract end to end
+
+Collect:
 
 1. **Intent** — PR body, linked issue, commit type. A `refactor` that changes
    behavior, or a `fix` with no regression test, is a finding candidate.
@@ -132,7 +206,24 @@ hunk alone rarely shows the invariant that broke. Collect:
    (`_hf_offline.py`, `judge_auth.py`, `subprocess_utils.py`,
    `scoring_context.py`), plus the eval-hub `config/providers/<name>.yaml` and
    the docs that describe the adapter. A shared helper changed for one adapter
-   silently changes the others.
+   silently changes the others. Include unchanged code when the diff changes
+   how it behaves: a changed default parameter, a reordered call, a narrowed
+   return type or a new error path affects every caller, not just the ones in
+   the hunk.
+
+For every changed **contract** in the diff — a flag, schema field, endpoint,
+SDK call, credential path, environment variable, Containerfile — record: the
+expected outcome, the entry point, the downstream consumer, the relevant
+failure paths and the test evidence. Then trace the success path and the
+plausible failures across those boundaries, with the change in place. Select
+the checks by **behavior**, not by file extension or directory: Python or
+deployment code inside the Go repository (`tests/features` jsonnet, scripts,
+`Containerfile`, CI YAML) is reviewed with the same rigor as the Go around it,
+using the subsystem rows in Step 4. When two or more touched subsystems
+interact, trace at least one affected path across their boundaries (for
+example credentials through the API handler into the sidecar and out to the
+job, or a provider.yaml parameter through dispatch into the framework
+subprocess and back into the reported metric).
 
 ## Step 3 — Fast path: Bugbot subagent (Cursor only)
 
@@ -181,14 +272,41 @@ miss:
   fallback re-introduces the silent judge/target substitution that
   `docs/model-role-auth.md` and PRs #263/#297/#304 removed.
 
+**Select the checks by behavior.** The rows below apply to both repositories;
+pick the ones whose behavior the diff touches, including Python or deployment
+code inside the Go repository. The "Check the complete behavior" column is the
+full behavior to trace, not a single grep — work it end to end:
+
+| When the change touches | Check the complete behavior |
+|---|---|
+| Credentials and private data | Trace configuration through destination selection, transport, exceptions, logs, result files and evidence. Use synthetic values. Confirm that malformed input and downstream failures preserve confidentiality. |
+| Identity and tenancy | Verify effective access for an allowed and a denied case. Distinguish an explicit denial from authentication failure, missing data or a timeout. Check scope on list results and counts. |
+| Policies and schemas | Compare accepted inputs with the pinned producer or consumer. Check valid examples, duplicates, unknown fields, nested values, conversions and conflicting settings. |
+| SDKs and lifecycle | Read the pinned implementation for return states, pagination, cancellation and ownership. Trace partial success, retry, timeout and cleanup. Check that tests reflect actual SDK behavior. |
+| Streams and subprocesses | Locate where limits take effect. Check each stream at the limit and just over it, early cancellation, exit status and cleanup. |
+| Deployment and documentation | Check commands, resource kinds, fields, image versions and cross-repository assumptions against the supported environment. Identify anything requiring a live check. |
+
+Otherwise:
+
+- After examining individual subsystems, trace at least one affected path
+  across their boundaries when they interact (see Step 2c).
+- For every proposed fix, separately inspect the changed lines for **new
+  failure modes**, and recheck the adjacent paths that share the same contract
+  (a fixed guard in one handler is not evidence the sibling handler got it).
+- Stop when the requested scope and the prior findings are accounted for.
+  Never set a target finding count, and never keep reviewing until a round
+  returns zero findings.
+
 ## Step 5 — Verify each finding before reporting
 
 For every candidate: quote the exact lines; name the failure mode (input/sequence
 → wrong outcome) or downgrade it to a question; confirm it is not guarded
 elsewhere (validation, middleware, storage wrapper, caller — in contrib: SDK
-wrapper, sidecar, `finally` cleanup, CI workflow); confirm the diff introduced it
-— pre-existing bugs once, labelled "pre-existing, not introduced here". Verify
-read-only where cheap, and never let a tool mutate the working tree unasked.
+wrapper, sidecar, `finally` cleanup, CI workflow). Verify read-only where cheap,
+and never let a tool mutate the working tree unasked. Pre-existing defects are
+recorded once, labelled with their origin (5d), and excluded from the PR's
+confirmed totals when unchanged since the merge base. Then run 5c and 5d before
+writing the report.
 
 **5a — eval-hub (Go):**
 
@@ -265,19 +383,108 @@ report the test as **not run** in `Coverage` and say why. `make image-<adapter>`
 and `podman build` are out of scope for a review — say the image was not built
 rather than guessing.
 
+### 5c — Verify before assigning severity
+
+For each candidate, identify: the current file and lines; the contract it
+breaks; a realistic trigger; the expected and actual outcomes; the relevant
+guards (and why they do not hold); the impact; and the evidence. **Try to
+disprove it before reporting** — a finding survives Step 5 only if you could
+not. Distinguish three strengths of evidence, and record which one applies:
+a reproduced failure, a complete static trace, or an unresolved hypothesis. The
+first two may be reported as confirmed; the third goes to `Coverage` as a
+hypothesis, never into the confirmed totals.
+
+Use the existing severity rubric for confirmed defects (report-template.md §2).
+For every **Critical** and **High** finding, state the prerequisites and the
+actual consequence, not just the class of bug. Keep **confidence separate from
+severity**: a Low-severity, high-confidence finding is routine; a
+Critical-severity hypothesis is not reportable as Critical. A documented
+limitation counts as a defect only when it violates a required contract —
+otherwise record it as a known limitation in `Coverage`. Hypotheses, missing
+runtime evidence and unrelated baseline issues are recorded outside the
+confirmed totals.
+
+**Review remains read-only.** Run applicable existing tests only when safe and
+report exactly what ran (command and pass/fail counts). If the evidence
+depends on a test that does not exist, describe the input and the assertion
+instead of claiming it passed. When the user separately requests fixes, add a
+focused regression test **first**, verify that it fails for the intended reason
+and passes after the change, then run the affected suites and the repository's
+own gates (Step 7). For documentation or environment-only changes, give an
+equivalent verification (config validation, doc/link build) or record the
+limitation explicitly. A green unrelated suite cannot close a finding.
+
+### 5d — Reconcile findings: stable IDs and dispositions
+
+Assign a stable ID (`F01`, `F02`, ...) to each independently actionable **root
+cause**, and keep it across renames, moved lines and severity changes.
+Combine duplicate symptoms into one finding that lists every affected
+location. Keep distinct causes separate even when they expose the same data
+(a misbound endpoint and a credential logged on the error path are two
+findings). When findings merge, preserve the old IDs as aliases in the report
+("`F04` — merged into `F02`") so a prior reader can map IDs to IDs.
+
+For every finding from an earlier report, record exactly one current
+disposition and the evidence:
+
+| Disposition | Required evidence |
+|---|---|
+| Verified fixed | The original trigger now produces the required outcome. Identify the test or the exact code path that demonstrates it (file:line, and the failing→passing regression test where one exists). |
+| Still open | The trigger remains reachable. State which part of any attempted fix worked and what remains. |
+| Regressed | Evidence shows the defect was fixed at an intermediate revision and returned. Reuse the original ID. |
+| Invalidated | The earlier claim was incorrect. Identify the overlooked guard, contract or other counterevidence. |
+| Unverified | The relevant revision, environment or evidence is missing. Describe the smallest check that would resolve it. |
+
+For a newly reported defect, classify its **origin separately** from any
+disposition:
+
+- **Introduced since the prior review** — requires evidence that the earlier
+  snapshot behaved correctly or lacked the affected path. Name a fix as the
+  cause only when its change explains the failure.
+- **Previously missed** — requires proof that the failure existed at the
+  previous reviewed SHA, fell within the reviewed scope and was absent from
+  the report.
+- **Previously outside scope** — the earlier report excluded the affected
+  path.
+- **Unknown** — the evidence cannot establish origin. Line history alone
+  cannot prove when behavior changed.
+
+Also compare each defect against the **PR merge base**: defects unchanged
+since the merge base are baseline, not this PR's — exclude them from the
+confirmed totals for the PR. If the PR newly exposes or worsens an existing
+defect, report the incremental impact and cite the change responsible.
+
+For a first review (no prior reviewed SHA exists), skip the origin labels
+against a prior report and classify each defect only against the merge base —
+`introduced since the merge base` or unchanged baseline — then say so in the
+report history line. The four origin labels above apply to repeat reviews.
+
 Mark each finding **confirmed** (provable from code or reproduced) or
 **suspected** (needs runtime/cluster/network conditions).
 
 ## Step 6 — Report
 
+**Re-check the PR head before writing.** Run `gh pr view <n> --json headRefOid`
+(or `git rev-parse HEAD`) and compare it with the `$head_sha` recorded in Steps
+0–1. If the head moved, identify the reviewed SHA, list the unreviewed changes
+(files and commits) explicitly in `Coverage`, and never attribute findings to
+code you did not read. Do not re-review silently and report as if you had.
+
 Use [report-template.md](report-template.md): a summary line naming the
-repository and the checklist range, a table sorted highest severity first with
-exactly `Severity | Location (file:line) | Finding`, a `Details` block per
-actionable finding (snippet, failure mode, suggested direction — **no patch**
-unless asked), then `Coverage`: what you reviewed, what you could not (for
-example `@cluster` paths in eval-hub, `local`-marked adapter tests or an unbuilt
-image in contrib), open questions. If nothing is wrong, say
-`No bugs found in this diff (M files reviewed).` with no padding.
+repository, the checklist range and the reviewed SHA; when an earlier report
+exists, a **comparison** block (`| ID | Change since <prior-ref> | Evidence at
+<head-sha> |`) even if the latest diff is empty — an empty update is not a
+clean PR; a table sorted highest severity first with exactly
+`Severity | Location (file:line) | Finding`, each confirmed finding prefixed
+with its stable ID (`F01`, ...) in the Finding cell; a `Details` block per
+actionable finding labelled with the same ID; then `Coverage`: what you
+reviewed, what you could not, skipped checks and reasons, changes in scope
+versus the prior review, remaining unanswered questions. An empty diff produces
+the comparison against the prior report, not silence. If nothing is wrong, say
+`No bugs found in this diff at <sha> (M files reviewed).` — and still include the
+comparison (when a prior report exists), the reviewed SHA and the history (base
+SHA, merge base, prior reviewed SHA, current head) so a later repeat review can
+reuse it without writing files or posting comments.
 
 ## Step 7 — Optional follow-ups (only when asked)
 
@@ -291,8 +498,10 @@ image in contrib), open questions. If nothing is wrong, say
   (`message` is a required body field). Dismissing needs "Pull requests" write
   access, and on a protected branch you must be a repository administrator or
   be in the list of people or teams allowed to dismiss reviews.
-- **Fix the findings** — separate pass, regression test first, then the
-  repository's own gate:
+- **Fix the findings** — separate pass, regression test first. Before the fix,
+  add the focused test and confirm it fails for the intended reason; after the
+  fix, confirm it passes; then run the affected suites and the repository's
+  own gate (a green unrelated suite never closes a finding):
   - eval-hub: `make fmt lint` and `go test ./internal/... ./cmd/... ./pkg/...`.
   - contrib: the adapter's suite (`.venv/bin/python -m pytest tests/ -q -m "not
     local"`, plus `ruff check` when the adapter ships a `ruff.toml`).

@@ -2,31 +2,48 @@
 
 Use exactly this shape for Step 6 of [SKILL.md](SKILL.md), and rate each finding
 with the rubric in §2. Keep it compact: a reviewer should be able to read the
-table, pick a row, and see the justification in `Details`.
+table, pick a row, and see the justification in `Details`. A report must be
+**reusable**: it carries the history (base SHA, merge base, prior reviewed SHA,
+current head) in the output itself, so the next review — or a different tool —
+can continue without writing files, posting comments, or guessing.
 
 ## 1. Summary line
 
-Whenever findings are reported, the summary must name both the repository under
-review and the checklist range you ran:
+Whenever findings are reported, the summary must name the repository under
+review, the checklist range you ran, and the reviewed SHA:
 
 ```text
-eval-hub (checklists.md §1–§12) — Found 3 bugs in 7 changed files (Critical: 1, High: 1, Medium: 1, Low: 0)
+eval-hub (checklists.md §1–§12) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 1, High: 1, Medium: 1, Low: 0)
 ```
 
 ```text
-eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 changed files (Critical: 0, High: 2, Medium: 1, Low: 0)
+eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 0, High: 2, Medium: 1, Low: 0)
+```
+
+Directly below the summary line, add the history block. It is what makes the
+report reusable, and it is mandatory — never infer the prior SHA from a parent
+commit:
+
+```text
+History: merge base e4f5g6h, prior review at 7i8j9k0 (fixes-only scope), reviewed head a1b2c3d. Generated files excluded per Step 1.
 ```
 
 No findings (the repository and range still say what was reviewed):
 
 ```text
-eval-hub-contrib (checklists-contrib.md §13–§22) — No bugs found in this diff (7 files reviewed).
+eval-hub-contrib (checklists-contrib.md §13–§22) — No bugs found in this diff at a1b2c3d (7 files reviewed).
 ```
 
-Empty diff:
+Empty diff (still not a clean report — see §2A):
 
 ```text
-No diff to review — the branch matches origin/main (0 changed files).
+No diff to review — the branch matches origin/main (0 changed files) at a1b2c3d.
+```
+
+Local (working-tree) evidence is labelled as such:
+
+```text
+eval-hub (checklists.md §1–§12) — local: 2 bugs in 3 changed files + 1 untracked at a1b2c3d (Medium: 2). Local evidence; the pushed PR may differ.
 ```
 
 ## 2. Findings table
@@ -36,28 +53,43 @@ example self-contained: its summary line, table and `Details` blocks must agree
 on the finding count, severities and coverage. Do not mix Go and contrib rows in
 one example.
 
+**Every confirmed finding carries a stable ID** (`F01`, `F02`, …) — assign one
+per independently actionable root cause and reuse it across renames, moved
+lines and severity changes. Prefix the ID in the Finding cell and use the same
+ID in `Details`. Combine duplicate symptoms into one row that lists every
+affected location; keep distinct causes separate even when they expose the same
+data. If findings merge, keep the old ID as an alias ("F04 — merged into F02").
+
+Count each currently confirmed open ID **once** in the severity totals. Verify
+the totals against the table before reporting. Defects that are unchanged since
+the merge base are baseline, not this PR's — exclude them from the totals and
+list them once in `Coverage`. Never report an improved total as improved
+coverage.
+
 **eval-hub (Go) example** — one Critical, one High, one Medium:
 
 ```markdown
-eval-hub (checklists.md §1–§12) — Found 3 bugs in 7 changed files (Critical: 1, High: 1, Medium: 1, Low: 0)
+eval-hub (checklists.md §1–§12) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 1, High: 1, Medium: 1, Low: 0)
+History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d.
 
 | Severity | Location (file:line) | Finding |
 |----------|----------------------|---------|
-| Critical | internal/eval_hub/handlers/evaluations.go:612 | List query bypasses `h.getStorage(ctx)` and reads `h.storage` directly, so `total_count` is computed across all tenants. |
-| High | internal/eval_hub/handlers/evaluations.go:488 | The job is marked `RUNNING` before the runtime create call, so a create failure leaves a job no pod will ever update. |
-| Medium | internal/eval_hub/handlers/evaluations.go:530 | The count query runs before the filter is applied, so `total_count` can exceed the number of rows returned. |
+| Critical | internal/eval_hub/handlers/evaluations.go:612 | F01 — List query bypasses `h.getStorage(ctx)` and reads `h.storage` directly, so `total_count` is computed across all tenants. |
+| High | internal/eval_hub/handlers/evaluations.go:488 | F02 — The job is marked `RUNNING` before the runtime create call, so a create failure leaves a job no pod will ever update. |
+| Medium | internal/eval_hub/handlers/evaluations.go:530 | F03 — The count query runs before the filter is applied, so `total_count` can exceed the number of rows returned. |
 ```
 
 **eval-hub-contrib (Python) example** — two High, one Medium, no Go rows:
 
 ```markdown
-eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 changed files (Critical: 0, High: 2, Medium: 1, Low: 0)
+eval-hub-contrib (checklists-contrib.md §13–§22) — Found 3 bugs in 7 changed files at a1b2c3d (Critical: 0, High: 2, Medium: 1, Low: 0)
+History: merge base e4f5g6h, prior review at none (first review), reviewed head a1b2c3d.
 
 | Severity | Location (file:line) | Finding |
 |----------|----------------------|---------|
-| High | adapters/lighteval/main.py:245 | `create_oci_artifact` is called with `files_path=output_files[0].parent`, so per-task result files written to sibling directories are never uploaded. |
-| High | adapters/mteb/provider.yaml:34 | `benchmarks[].id: mteb_summarization` is declared but `BENCHMARK_PRESETS` has no such key, so selecting the advertised benchmark fails the job at `INITIALIZING`. |
-| Medium | adapters/lighteval/main.py:250 | The `else` branch reports "No OCI exports configured" even when exports *are* configured but `output_files` is empty, so a real upload miss looks like an intentional skip. |
+| High | adapters/lighteval/main.py:245 | F01 — `create_oci_artifact` is called with `files_path=output_files[0].parent`, so per-task result files written to sibling directories are never uploaded. |
+| High | adapters/mteb/provider.yaml:34 | F02 — `benchmarks[].id: mteb_summarization` is declared but `BENCHMARK_PRESETS` has no such key, so selecting the advertised benchmark fails the job at `INITIALIZING`. |
+| Medium | adapters/lighteval/main.py:250 | F03 — The `else` branch reports "No OCI exports configured" even when exports *are* configured but `output_files` is empty, so a real upload miss looks like an intentional skip. |
 ```
 
 Rules:
@@ -67,10 +99,68 @@ Rules:
 - The finding column states the **defect and its consequence**, not the fix.
 - Keep each cell to one or two sentences; detail goes below.
 - Do not include a row you cannot justify from the code (see Step 5).
+- Hypotheses and missing-runtime-evidence candidates go to `Coverage`, never
+  into this table.
+
+## 2A. Comparison with the prior review (repeat reviews)
+
+Produce this section whenever a comparable earlier report exists for the same
+target — **even if the latest diff is empty**. An empty update is not a clean
+PR and cannot close earlier findings by itself. Every earlier ID appears
+exactly once here; resolved items appear **only** in this section, never in the
+Findings table. Count currently confirmed open IDs once in §2's totals.
+
+**Dispositions** (one per earlier ID, each with the evidence Step 5d of
+procedure.md requires):
+
+| Change since <prior-ref> | Meaning |
+|---|---|
+| Verified fixed | The original trigger now produces the required outcome; the test or exact code path is named. |
+| Still open | The trigger remains reachable; say what part of the fix worked and what remains. |
+| Regressed | Fixed at an intermediate revision, then returned; original ID reused. |
+| Invalidated | The earlier claim was wrong; the overlooked guard/contract is identified. |
+| Unverified | Revision/environment/evidence missing; the smallest resolving check is described. |
+
+**Origins** (one per newly reported defect, separate from disposition):
+`introduced since <prior-ref>` · `previously missed` · `previously outside
+scope` · `unknown`. Line history alone cannot prove when behavior changed —
+use `unknown` rather than blame a fix without evidence.
+
+**Illustrative repeat review** (fictional snapshots and findings):
+
+> Reviewed example PR at H2 against merge base B. Previous full review at H1.
+> Two confirmed findings remain open, one High and one Medium.
+>
+> ```markdown
+> eval-hub (checklists.md §1–§12) — Found 2 bugs in 7 changed files at H2 (Critical: 0, High: 1, Medium: 1, Low: 0)
+> History: merge base B, prior review at H1 (full scope), reviewed head H2.
+>
+> | ID | Change since H1 | Evidence at H2 |
+> |---|---|---|
+> | F01 | Verified fixed | The original endpoint mismatch test now rejects the request before sending credentials. |
+> | F02 | Still open | The timeout test still leaves the owned resource behind. |
+> | F03 | Previously missed | The same valid input failed in both snapshots. The H1 review covered the parser and omitted this case. |
+>
+> | Severity | Location (file:line) | Finding |
+> |---|---|---|
+> | High | runtime.go:82 | F02 — An expired request context prevents deletion of the owned resource. |
+> | Medium | policy.go:41 | F03 — The parser rejects a supported optional field when present. |
+> ```
+>
+> Follow with `Details` and `Coverage`: test names or trace references,
+> skipped checks and reasons, any change in scope, and the remaining
+> unanswered questions. F01 appears only in the comparison — resolved items do
+> not reappear in the table. Never claim improved coverage from lower totals
+> alone.
 
 ### Severity rubric (eval-hub and eval-hub-contrib)
 
 Rate every row with this rubric; the label is what makes two reviews comparable.
+For every **Critical** and **High** row, state the prerequisites and the actual
+consequence, not just the class of bug. Keep **confidence separate from
+severity** (say "confirmed, static trace" or "suspected, needs the racy path").
+A documented limitation is a defect only when it violates a required contract;
+otherwise it is a known limitation for `Coverage`.
 
 | Severity | Meaning | eval-hub examples | eval-hub-contrib examples |
 |----------|---------|-------------------|---------------------------|
@@ -92,23 +182,31 @@ Rate every row with this rubric; the label is what makes two reviews comparable.
 - "Missing tests" with no concrete untested risk. If behavior is genuinely
   untested and risky, report it as Medium with the specific uncovered path.
 - Pre-existing defects in unchanged code, unless the change makes them reachable
-  or worse — then label them `pre-existing, not introduced here`. This includes
-  repository-wide gaps such as `adapters/guidellm/` having no `provider.yaml`,
+  or worse — then label them with their origin (5d: `introduced since <prior-ref>`,
+  `previously missed`, `previously outside scope`, or `unknown`). Defects
+  unchanged since the merge base are baseline: mention them once in `Coverage`,
+  exclude them from the PR's confirmed totals, and never report them as this
+  PR's regressions. This includes repository-wide gaps such as
+  `adapters/guidellm/` having no `provider.yaml`,
   `ruler`/`swebench`/`tooleval` having no CI workflow, or the `builtin` vs
-  `community` `type:` inconsistency: mention them once in `Coverage`, not as
-  findings against an unrelated PR.
+  `community` `type:` inconsistency.
 - Anything you could not justify from the code in front of you.
 
 ## 3. Details
 
-One block per finding, same order as the table, labelled with the severity and
-location. Include the snippet, the trigger, and a suggested direction. Each
-example's blocks match its table rows exactly.
+One block per finding, same order as the table, labelled with the stable ID,
+severity and location. Include the snippet, the trigger, and a suggested direction.
+Name the test or trace that proves it (a failing→passing regression test, the
+static path, or the command and counts you ran), and record whether the finding
+is a reproduced failure, a complete static trace, or an unresolved hypothesis
+(hypotheses belong in `Coverage`, not here). For a repeat review, each block also
+carries a `Disposition:` line for an earlier ID, and each newly reported defect an
+`Origin:` line — see §2A. Each example's blocks match its table rows exactly.
 
-**eval-hub (Go) example** — blocks 1–3 for the Go table above:
+**eval-hub (Go) example** — blocks F01–F03 for the Go table above. Disposition/Origin lines appear only in repeat reviews:
 
 ````markdown
-### 1. Critical — internal/eval_hub/handlers/evaluations.go:612
+### F01 (Critical) — internal/eval_hub/handlers/evaluations.go:612
 
 ```go
 jobs, total, err := h.storage.ListEvaluationJobs(limit, offset)
@@ -126,7 +224,7 @@ Direction: build storage through `h.getStorage(ctx)` before the list/count calls
 ````
 
 ````markdown
-### 2. High — internal/eval_hub/handlers/evaluations.go:488
+### F02 (High) — internal/eval_hub/handlers/evaluations.go:488
 
 ```go
 if err := h.markRunning(ctx, job.ID); err != nil {
@@ -149,7 +247,7 @@ returning.
 ````
 
 ````markdown
-### 3. Medium — internal/eval_hub/handlers/evaluations.go:530
+### F03 (Medium) — internal/eval_hub/handlers/evaluations.go:530
 
 ```go
 total, err := h.storage.CountEvaluationJobs(ctx)
@@ -169,11 +267,11 @@ Status is `confirmed` (provable from code or reproduced) or `suspected` (needs a
 cluster, MLflow, network or race condition). Never present `suspected` as
 certain.
 
-**eval-hub-contrib (Python) example** — blocks 1–3 for the contrib table above,
+**eval-hub-contrib (Python) example** — blocks F01–F03 for the contrib table above,
 with the adapter's own vocabulary:
 
 ````markdown
-### 1. High — adapters/lighteval/main.py:245
+### F01 (High) — adapters/lighteval/main.py:245
 
 ```python
 artifact = create_oci_artifact(OCIArtifactSpec(files_path=output_files[0].parent))
@@ -191,7 +289,7 @@ root.
 ````
 
 ````markdown
-### 2. High — adapters/mteb/provider.yaml:34
+### F02 (High) — adapters/mteb/provider.yaml:34
 
 ```yaml
   - id: mteb_summarization
@@ -211,7 +309,7 @@ asserting every `benchmarks[].id` resolves.
 ````
 
 ````markdown
-### 3. Medium — adapters/lighteval/main.py:250
+### F03 (Medium) — adapters/lighteval/main.py:250
 
 ```python
 else:
@@ -251,7 +349,26 @@ was found. Pre-existing, not introduced here: `adapters/guidellm/` still has no
 
 State honestly what was reviewed and what was not. Reviewers use this to decide
 whether a second review (for example a `@cluster` run, or a container build) is
-needed.
+needed. `Coverage` must also carry:
+
+- the exact checks run with their results (command + pass/fail counts, or
+  **not run** and why), and every skipped check with its reason;
+- any change in scope versus the prior review, and remaining unanswered
+  questions;
+- the history block (base SHA, merge base, prior reviewed SHA, current head) —
+  copy it from the summary so a later repeat review can reuse it without
+  writing files;
+- a line confirming the confirmed-open count was verified against the findings
+  table, that each open ID is counted once, and that resolved IDs appear only
+  in the comparison (when a prior review exists);
+- baseline defects unchanged since the merge base (excluded from the totals),
+  known limitations, hypotheses, and missing-runtime-evidence candidates;
+- confirmation that the review created no writes beyond the probes run (no code
+  changes, no PR comments, no persistent state outside the tracked temporary
+  paths removed in Step 8).
+
+Never claim improved coverage from lower totals alone. An empty update is not a
+clean PR: say what was re-checked and what was not.
 
 ## 5. Phrasing guide
 
@@ -264,6 +381,13 @@ needed.
 | Missing adapter test with a concrete risk | "The new OCI branch is untested; `test_oci_export_persists_artifacts` only covers the configured case, so the skipped-phase regression is invisible to CI's `-m 'not local'` run." |
 | Change depends on an unmerged external change | "The fixtures assume the adapter contract in contrib PR #263, which is open; with today's image the judge request is sent to the target endpoint, so the suite passes against the mock and misroutes against a strict upstream." |
 | Contrib change that needs a new adapter image | "`provider.yaml` still points at `:latest`; the new parameter is ignored by the adapter currently published, so the setting is a no-op until a `v*` tag is released." |
+| Prior finding now proven fixed | "F01 — Verified fixed: `TestCreateEvaluationJob_RejectsMismatchEndpoint` now rejects the request before credentials are sent (evaluations_test.go:214, failing at 7i8j9k0, passing at a1b2c3d)." |
+| Prior finding still open | "F02 — Still open: the timeout path still returns before `DeleteEvaluationJobResources`; the partial fix only covers the `not found` case." |
+| Defect returns after being fixed | "F03 — Regressed: the defect was fixed in 3d4e5f6 (resources owned) and F03 reappears at a1b2c3d via the new delete path; same ID retained." |
+| New defect, shared root cause | "F04 (alias of F02) — same root cause; the new OCI call site lists as an affected location of F02, not as a separate finding." |
+| New defect, unclear provenance | "F05 — Unknown origin: the failure reproduces at a1b2c3d but cannot be attributed from line history; the earlier H1 report did not cover the parser, and no intervening change explains it." |
+| Pre-existing, unchanged since merge base | "Pre-existing, not introduced here, unchanged since the merge base: ... excluded from the totals; see Coverage." |
+| Fixed by a green suite elsewhere | "Not closed: `go test ./...` passes, but no test exercises the tenant-isolation path; the finding stays open." |
 | Open question (not a bug) | Put it under `Coverage` as a question, not in the table. |
 | Style preference | Do not write it. |
 
@@ -279,3 +403,12 @@ needed.
 - Findings that only hold if you assume what the SDK, sidecar or evaluator does:
   read the SDK call (`evalhub.adapter`) or the sidecar behaviour first, or mark
   it `suspected`.
+- An empty follow-up reported as a clean PR: an empty diff or a "no new
+  findings" update still requires the comparison section (§2A) against the
+  prior report, with dispositions for every earlier ID, when a prior report
+  exists.
+- Hypotheses and candidates missing runtime evidence — they go to `Coverage`
+  with what is missing and the smallest check that would settle them.
+- A target finding count or a review that continues until a round returns zero
+  findings; stop when the requested scope and the prior findings are accounted
+  for.
