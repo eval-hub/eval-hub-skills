@@ -11,7 +11,7 @@ Use [checklists.md](checklists.md) §1–§12 only for `eval-hub` (Go) diffs.
 Layout reminder:
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `adapters/<name>/main.py` | `FrameworkAdapter.run_benchmark_job`; the whole job |
 | `adapters/<name>/provider.yaml` | catalog entry eval-hub loads: id, runtime, benchmarks, parameters, `agent:` hints |
 | `adapters/<name>/meta/job.json` | sample `JobSpec` used by tests and docs |
@@ -468,7 +468,6 @@ git diff "$mb"...HEAD -- '*requirements*' '*constraints*' .trivyignore
       unrelated to the PR's stated purpose.
 - [ ] A comment or README section describing behaviour that no longer exists is
       a **Low** finding; report it once, not per line.
-
 
 ## End-to-end subsystem checks (behavior-selected)
 

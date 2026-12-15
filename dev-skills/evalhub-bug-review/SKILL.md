@@ -23,7 +23,7 @@ user-invocable: true
 Defect-finding review of an eval-hub family PR, branch, commit range, or working tree. Covers two repositories; pick the checklist before reading code:
 
 | Repository | What it is | Checklist | Dominant bug classes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `eval-hub/eval-hub` | Go service, SQL storage, runtimes, sidecar, MCP, OpenAPI | [checklists.md](checklists.md) §1–§12 | tenant scoping, context lifetime, rollback, job state machine, k8s leaks, generated-doc drift |
 | `eval-hub/eval-hub-contrib` | Python `FrameworkAdapter` packages, `provider.yaml` catalog, collections, Containerfiles, per-adapter CI | [checklists-contrib.md](checklists-contrib.md) §13–§22 | JobPhase contract, provider/benchmark drift, credential roles, offline assets, subprocess/artifact lifecycle, dependency pinning |
 

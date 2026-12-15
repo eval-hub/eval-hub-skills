@@ -411,6 +411,7 @@ here — is [checklists-contrib.md](checklists-contrib.md) §20.
 Treat that sentence as a **review target, not as context**. A deploy-order note
 is the author telling you the change is not self-contained.
 
+<!-- markdownlint-disable MD046 (6-space-indented fences inside task-list items; markdownlint parses them as indented code) -->
 - [ ] For every contrib PR named in the body, check merge state and scope:
 
       ```bash
@@ -442,6 +443,7 @@ is the author telling you the change is not self-contained.
       the fetch succeeded. A parameter this PR stops declaring (or stops emitting
       from a fixture) must already be consumed by that code, or the change is only
       correct after the adapter ships.
+      <!-- markdownlint-enable MD046 -->
 - [ ] Compare `config/providers/<framework>.yaml` with
       `adapters/<framework>/provider.yaml` on the contrib default branch. The two
       files are near-copies. A parameter eval-hub stops declaring while contrib
@@ -533,5 +535,3 @@ For every proposed fix, inspect the changed lines for **new failure modes**
 and recheck the adjacent paths that share the same contract. Stop when the
 requested scope and the prior findings are accounted for; never set a target
 finding count, and never keep reviewing until a round returns zero.
-
-

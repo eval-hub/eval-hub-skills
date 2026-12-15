@@ -299,7 +299,7 @@ code inside the Go repository. The "Check the complete behavior" column is the
 full behavior to trace, not a single grep — work it end to end:
 
 | When the change touches | Check the complete behavior |
-|---|---|
+| --- | --- |
 | Credentials and private data | Trace configuration through destination selection, transport, exceptions, logs, result files and evidence. Use synthetic values. Confirm that malformed input and downstream failures preserve confidentiality. |
 | Identity and tenancy | Verify effective access for an allowed and a denied case. Distinguish an explicit denial from authentication failure, missing data or a timeout. Check scope on list results and counts. |
 | Policies and schemas | Compare accepted inputs with the pinned producer or consumer. Check valid examples, duplicates, unknown fields, nested values, conversions and conflicting settings. |
@@ -449,7 +449,7 @@ For every finding from an earlier report, record exactly one current
 disposition and the evidence:
 
 | Disposition | Required evidence |
-|---|---|
+| --- | --- |
 | Verified fixed | The original trigger now produces the required outcome. Identify the test or the exact code path that demonstrates it (file:line, and the failing→passing regression test where one exists). |
 | Still open | The trigger remains reachable. State which part of any attempted fix worked and what remains. |
 | Regressed | Evidence shows the defect was fixed at an intermediate revision and returned. Reuse the original ID. |

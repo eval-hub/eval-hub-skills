@@ -115,8 +115,8 @@ Findings table. Count currently confirmed open IDs once in §2's totals.
 **Dispositions** (one per earlier ID, each with the evidence Step 5d of
 procedure.md requires):
 
-| Change since <prior-ref> | Meaning |
-|---|---|
+| Change since `<prior-ref>` | Meaning |
+| --- | --- |
 | Verified fixed | The original trigger now produces the required outcome; the test or exact code path is named. |
 | Still open | The trigger remains reachable; say what part of the fix worked and what remains. |
 | Regressed | Fixed at an intermediate revision, then returned; original ID reused. |
@@ -165,7 +165,7 @@ A documented limitation is a defect only when it violates a required contract;
 otherwise it is a known limitation for `Coverage`.
 
 | Severity | Meaning | eval-hub examples | eval-hub-contrib examples |
-|----------|---------|-------------------|---------------------------|
+| ---------- | --------- | ------------------- | --------------------------- |
 | **Critical** | Data exposure, auth bypass, corruption, or crash on a normal path | tenant/owner scoping dropped so one namespace reads another's job; route added without `s.canContinueRequest`; token/secret written to logs; partial write committed by a `ServiceError` missing `.WithRollback()`; nil dereference on a request path | credential or secret logged, written into `evaluation_metadata`, or placed on a child process's command line; a judge/target credential silently substituted because a legacy inline URL is honoured; `overall_score`/results crash on the normal path (uncaught `ZeroDivisionError`, `KeyError` on every run) |
 | **High** | Wrong results/state, resource leak, or contract break | illegal job state transition; created k8s resource with no owner reference or delete path; submit returns 202 but the job never starts; wrong status code vs. `docs/src/openapi.yaml`; background work bound to the request context | `run_benchmark_job` signature/return changed; declared benchmark/parameter not implemented (or vice versa) so a selected job fails or an advertised knob is a no-op; `FAILED` never reported so the job hangs; artifacts dropped because the upload path swallows siblings or runs after cleanup; a framework subprocess that ignores exit codes or timeouts and reports partial metrics; offline path broken so disconnected pods fail; credential-contract change not mirrored in `docs/model-role-auth.md`/eval-hub |
 | **Medium** | Wrong under specific conditions, or weakens operability | race under concurrent events; off-by-one in `total_count`; unbounded Prometheus labels; missing `%w`; no regression test for the fix | `metrics_schema` `ResultType` wrong so the UI renders a distribution as a scalar; `PERSISTING_ARTIFACTS` gating inconsistent with `config.exports.oci`; adapter added without a CI workflow or `Makefile` aggregate entry; stale `requirements.lock` behind a changed `requirements.txt`; `.trivyignore` entry without expiry/reachability; log message that drops the framework's stderr; no regression test for the fix |
@@ -375,7 +375,7 @@ clean PR: say what was re-checked and what was not.
 ## 5. Phrasing guide
 
 | Situation | Write |
-|-----------|-------|
+| ----------- | ------- |
 | Confident defect | "Returns 200 with an empty body when the job does not exist, so clients cannot distinguish not-found from an empty result." |
 | Pre-existing issue the diff exposes | "Pre-existing, not introduced here: ... The new route makes it reachable from the API." |
 | Needs runtime confirmation | "Suspected: duplicate status events arriving out of order may reset a completed job to running; confirm with the runtime event ordering." |
