@@ -11,7 +11,7 @@ Use [checklists.md](checklists.md) §1–§12 only for `eval-hub` (Go) diffs.
 Layout reminder:
 
 | Path | Role |
-|---|---|
+| --- | --- |
 | `adapters/<name>/main.py` | `FrameworkAdapter.run_benchmark_job`; the whole job |
 | `adapters/<name>/provider.yaml` | catalog entry eval-hub loads: id, runtime, benchmarks, parameters, `agent:` hints |
 | `adapters/<name>/meta/job.json` | sample `JobSpec` used by tests and docs |
@@ -469,3 +469,50 @@ git diff "$mb"...HEAD -- '*requirements*' '*constraints*' .trivyignore
 - [ ] A comment or README section describing behaviour that no longer exists is
       a **Low** finding; report it once, not per line.
 
+## End-to-end subsystem checks (behavior-selected)
+
+Apply these after the section checks above, by **behavior**, not by file
+type — the same rows apply to Python code, CI YAML, Containerfiles and
+deployment code alike. For each row the change touches, trace the **complete**
+behavior, and trace at least one affected path across subsystem boundaries
+when they interact. Selecting a row means running it; it does not mean one
+grep.
+
+- [ ] **Credentials and private data** — trace configuration through
+      destination selection, transport, exceptions, logs, result files and
+      evidence (§15). Use synthetic values. Confirm malformed input and
+      downstream failures preserve confidentiality (no key in a log line,
+      `evaluation_metadata`, an exception message or a child-process command
+      line, §16).
+- [ ] **Identity and tenancy** — verify effective access for an allowed *and*
+      a denied case: the `secret_ref` naming `<role>_api-key`/`<role>_url`
+      (§15), and the eval-hub side that scopes jobs and post-processing to a
+      tenant (checklists.md §1) when the diff crosses repos. Distinguish an
+      explicit denial from authentication failure, missing data and a timeout.
+      Check scope on list results and counts where the adapter or collection
+      advertises them.
+- [ ] **Policies and schemas** — compare accepted inputs with the pinned
+      producer/consumer (§14, §17): valid examples, duplicates, unknown
+      fields, nested values, conversions and conflicting settings between
+      `provider.yaml` and `main.py`, `metrics_schema` `ResultType` and the
+      collection's `primary_score.metric`, `meta/job.json` and the dispatch
+      table.
+- [ ] **SDKs and lifecycle** — read the pinned SDK implementation for return
+      states, pagination, cancellation and ownership before believing a test
+      (§13, §16). Trace partial success, retry, timeout and cleanup — the
+      JobPhase sequence, `report_results` finalization, `finally` teardown —
+      and check the tests assert actual SDK behavior, not a hand-rolled fake.
+- [ ] **Streams and subprocesses** — locate where limits take effect
+      (timeouts, buffer caps, worker counts, output files). Check each
+      stream at the limit and just over it, early cancellation, exit status
+      and cleanup (§16).
+- [ ] **Deployment and documentation** — check commands, resource kinds,
+      fields, image versions and cross-repository assumptions against the
+      supported environment (§18, §19, §22). Anything that requires a live
+      cluster, image build or Red Hat index check must be labelled as such,
+      not asserted.
+
+For every proposed fix, inspect the changed lines for **new failure modes**
+and recheck the adjacent paths that share the same contract. Stop when the
+requested scope and the prior findings are accounted for; never set a target
+finding count, and never keep reviewing until a round returns zero.

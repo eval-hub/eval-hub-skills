@@ -411,6 +411,7 @@ here — is [checklists-contrib.md](checklists-contrib.md) §20.
 Treat that sentence as a **review target, not as context**. A deploy-order note
 is the author telling you the change is not self-contained.
 
+<!-- markdownlint-disable MD046 (6-space-indented fences inside task-list items; markdownlint parses them as indented code) -->
 - [ ] For every contrib PR named in the body, check merge state and scope:
 
       ```bash
@@ -442,6 +443,7 @@ is the author telling you the change is not self-contained.
       the fetch succeeded. A parameter this PR stops declaring (or stops emitting
       from a fixture) must already be consumed by that code, or the change is only
       correct after the adapter ships.
+      <!-- markdownlint-enable MD046 -->
 - [ ] Compare `config/providers/<framework>.yaml` with
       `adapters/<framework>/provider.yaml` on the contrib default branch. The two
       files are near-copies. A parameter eval-hub stops declaring while contrib
@@ -492,3 +494,44 @@ probe ragas/provider.yaml 'name: judge_url'
 git grep -n 'image:' HEAD -- config/providers
 ```
 
+## End-to-end subsystem checks (behavior-selected)
+
+Apply these after the section checks above, by **behavior**, not by file
+type — including Python or deployment code inside this repository. For each
+row the change touches, trace the **complete** behavior, and trace at least
+one affected path across subsystem boundaries when they interact. Selecting a
+row means running it; it does not mean one grep.
+
+- [ ] **Credentials and private data** — trace configuration through
+      destination selection, transport, exceptions, logs, result files and
+      evidence (§7, §5 sidecar token/secret handling). Use synthetic values.
+      Confirm malformed input and downstream failures preserve confidentiality
+      (no token in the error body, the log line, `evaluation_metadata` or a
+      child-process argument).
+- [ ] **Identity and tenancy** — verify effective access for an allowed *and*
+      a denied case (§1). Distinguish an explicit `403`/`404` denial from
+      authentication failure, missing data and a timeout. Check scope on list
+      results **and** `total_count`, and on cross-workload routes
+      (`WithWorkloadType`).
+- [ ] **Policies and schemas** — compare accepted inputs with the pinned
+      producer/consumer (§6): valid examples, duplicates, unknown fields,
+      nested values, conversions and conflicting settings between
+      `docs/src/openapi.yaml`, `pkg/api` and the config keys of §10.
+- [ ] **SDKs and lifecycle** — read the pinned SDK implementation for return
+      states, pagination, cancellation and ownership before believing a test
+      (§5, §2). Trace partial success, retry, timeout and cleanup; check the
+      tests assert actual SDK behavior, not a mocked approximation.
+- [ ] **Streams and subprocesses** — locate where limits take effect
+      (`MaxBytesReader`, buffer sizes, goroutine channels, runtime stdio).
+      Check each stream at the limit and just over it, early cancellation,
+      exit status and cleanup (§2, §5, §16-style probes from the contrib set
+      where Go exec is involved).
+- [ ] **Deployment and documentation** — check commands, resource kinds,
+      fields, image versions and cross-repository assumptions against the
+      supported environment (§10, §12). Identify anything that requires a live
+      check and label it, rather than asserting it.
+
+For every proposed fix, inspect the changed lines for **new failure modes**
+and recheck the adjacent paths that share the same contract. Stop when the
+requested scope and the prior findings are accounted for; never set a target
+finding count, and never keep reviewing until a round returns zero.
